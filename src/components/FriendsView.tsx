@@ -29,6 +29,7 @@ import {
 } from './RichMessageContent';
 import { useLongPress } from './UserContextMenu';
 import { buildProfileLink } from '../lib/chatService';
+import { toReadableArabicError } from '../lib/firebase';
 import {
   playAudioDataUrl,
   prepareFileForChunkedUpload,
@@ -97,6 +98,9 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
   const [tab, setTab] = useState<'friends' | 'requests'>('friends');
   const [friendIdInput, setFriendIdInput] = useState('');
   const [sendingReq, setSendingReq] = useState(false);
+  const [friendError, setFriendError] = useState<string | null>(null);
+  const [friendSuccess, setFriendSuccess] = useState<string | null>(null);
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -130,12 +134,18 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
     const trimmed = friendIdInput.trim();
     if (!trimmed || sendingReq) return;
     setSendingReq(true);
+    setFriendError(null);
+    setFriendSuccess(null);
     try {
       await onSendRequest(trimmed);
       setFriendIdInput('');
+      setFriendSuccess('تم إرسال طلب الصداقة بنجاح ✓');
       onNotifyToast('تم إرسال طلب الصداقة بنجاح');
+      setTimeout(() => setFriendSuccess(null), 4000);
     } catch (err) {
-      onNotifyToast(err instanceof Error ? err.message : 'تعذّر إرسال طلب الصداقة');
+      const msg = toReadableArabicError(err, 'تعذّر إرسال طلب الصداقة. حاول مرة أخرى.');
+      setFriendError(msg);
+      onNotifyToast(msg);
     } finally {
       setSendingReq(false);
     }
@@ -202,8 +212,12 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
               type="text"
               dir="ltr"
               value={friendIdInput}
-              onChange={(e) => setFriendIdInput(e.target.value)}
-              placeholder="1234567890..."
+              onChange={(e) => {
+                setFriendIdInput(e.target.value);
+                if (friendError) setFriendError(null);
+                if (friendSuccess) setFriendSuccess(null);
+              }}
+              placeholder="1234567890 أو رابط الملف"
               className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0E14] px-2.5 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
             <button
@@ -213,9 +227,29 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
               aria-label="إرسال طلب صداقة"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
-              <UserPlus className="h-4 w-4" />
+              {sendingReq ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserPlus className="h-4 w-4" />
+              )}
             </button>
           </div>
+          {friendError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-medium text-red-600 dark:text-red-400 leading-relaxed"
+            >
+              {friendError}
+            </p>
+          )}
+          {friendSuccess && (
+            <p
+              role="status"
+              className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+            >
+              {friendSuccess}
+            </p>
+          )}
         </form>
       </div>
 
@@ -322,19 +356,47 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => onAcceptRequest(req)}
+                          disabled={busyRequestId === req.id}
+                          onClick={async () => {
+                            setBusyRequestId(req.id);
+                            try {
+                              await onAcceptRequest(req);
+                            } catch (err) {
+                              onNotifyToast(
+                                toReadableArabicError(err, 'تعذّر قبول طلب الصداقة.')
+                              );
+                            } finally {
+                              setBusyRequestId(null);
+                            }
+                          }}
                           title="قبول"
                           aria-label={`قبول طلب ${req.fromName}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
                         >
-                          <Check className="h-3.5 w-3.5" />
+                          {busyRequestId === req.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeclineOrCancelRequest(req.id)}
+                          disabled={busyRequestId === req.id}
+                          onClick={async () => {
+                            setBusyRequestId(req.id);
+                            try {
+                              await onDeclineOrCancelRequest(req.id);
+                            } catch (err) {
+                              onNotifyToast(
+                                toReadableArabicError(err, 'تعذّر رفض طلب الصداقة.')
+                              );
+                            } finally {
+                              setBusyRequestId(null);
+                            }
+                          }}
                           title="رفض"
                           aria-label={`رفض طلب ${req.fromName}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/15 text-red-500 hover:bg-red-500 hover:text-white cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/15 text-red-500 hover:bg-red-500 hover:text-white disabled:opacity-50 cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -366,12 +428,28 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                       </div>
                       <button
                         type="button"
-                        onClick={() => onDeclineOrCancelRequest(req.id)}
+                        disabled={busyRequestId === req.id}
+                        onClick={async () => {
+                          setBusyRequestId(req.id);
+                          try {
+                            await onDeclineOrCancelRequest(req.id);
+                          } catch (err) {
+                            onNotifyToast(
+                              toReadableArabicError(err, 'تعذّر إلغاء طلب الصداقة.')
+                            );
+                          } finally {
+                            setBusyRequestId(null);
+                          }
+                        }}
                         title="إلغاء الطلب"
                         aria-label={`إلغاء طلب ${req.toName}`}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-500 disabled:opacity-50 cursor-pointer"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        {busyRequestId === req.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <X className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     </div>
                   ))}

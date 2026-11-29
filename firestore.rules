@@ -13,7 +13,11 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() &&
+        (request.auth.token.email_verified == true ||
+         (request.auth.token.keys().hasAny(['firebase']) &&
+          request.auth.token.firebase.sign_in_provider != 'password' &&
+          request.auth.token.firebase.sign_in_provider != 'anonymous'));
     }
 
     function isOwner(userId) {

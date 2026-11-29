@@ -35,6 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
+import { toReadableArabicError } from '../lib/firebase';
 import { buildProfileLink } from '../lib/chatService';
 import { compressImageToDataUrl, playAudioDataUrl, processSoundClipFile } from '../lib/mediaUtils';
 import {
@@ -725,11 +726,19 @@ export const JoinInviteModal: React.FC<{
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isProfileLinkInput = (raw: string) =>
+    /(?:^|[?&#/])(profile|uid|user)=/i.test(raw.trim()) || raw.includes('/profile/');
+
   useEffect(() => {
     if (!initialCode) return;
     let active = true;
     setLoading(true);
     setError(null);
+    if (isProfileLinkInput(initialCode)) {
+      setError('هذا رابط ملف شخصي لصديق وليس رابط دعوة سيرفر.');
+      setLoading(false);
+      return;
+    }
     onLookup(initialCode)
       .then((res) => {
         if (!active) return;
@@ -739,8 +748,8 @@ export const JoinInviteModal: React.FC<{
           setError('رابط الدعوة غير صالح أو منتهي الصلاحية.');
         }
       })
-      .catch(() => {
-        if (active) setError('تعذّر التحقق من رابط الدعوة.');
+      .catch((err) => {
+        if (active) setError(toReadableArabicError(err, 'تعذّر التحقق من رابط الدعوة.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -756,6 +765,11 @@ export const JoinInviteModal: React.FC<{
     setLoading(true);
     setError(null);
     setPreview(null);
+    if (isProfileLinkInput(input)) {
+      setError('هذا رابط ملف شخصي لصديق وليس رابط دعوة سيرفر. لإضافة صديق افتح الأصدقاء ← إضافة صديق.');
+      setLoading(false);
+      return;
+    }
     try {
       const found = await onLookup(input);
       if (found) {
@@ -763,8 +777,8 @@ export const JoinInviteModal: React.FC<{
       } else {
         setError('لم يتم العثور على دعوة صالحة بهذا الرمز.');
       }
-    } catch {
-      setError('حدث خطأ أثناء البحث عن الدعوة.');
+    } catch (err) {
+      setError(toReadableArabicError(err, 'حدث خطأ أثناء البحث عن الدعوة.'));
     } finally {
       setLoading(false);
     }
@@ -778,7 +792,7 @@ export const JoinInviteModal: React.FC<{
       await onJoin(preview);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر الانضمام إلى السيرفر');
+      setError(toReadableArabicError(err, 'تعذّر الانضمام إلى السيرفر.'));
     } finally {
       setJoining(false);
     }
@@ -799,7 +813,10 @@ export const JoinInviteModal: React.FC<{
                 type="text"
                 dir="ltr"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  if (error) setError(null);
+                }}
                 placeholder="https://.../?invite=ABC123"
                 className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] pr-10 pl-3 py-2.5 text-sm font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
@@ -856,7 +873,10 @@ export const ProfileCardModal: React.FC<{
   isSelf: boolean;
   isFriend: boolean;
   isBlocked: boolean;
+  hasPendingOutgoing?: boolean;
+  hasPendingIncoming?: boolean;
   onAddFriend: () => Promise<void>;
+  onAcceptRequest?: () => Promise<void>;
   onStartPrivateCall?: () => Promise<void>;
   onBlock: () => Promise<void>;
   onUnblock: () => Promise<void>;
@@ -867,7 +887,10 @@ export const ProfileCardModal: React.FC<{
   isSelf,
   isFriend,
   isBlocked,
+  hasPendingOutgoing,
+  hasPendingIncoming,
   onAddFriend,
+  onAcceptRequest,
   onStartPrivateCall,
   onBlock,
   onUnblock,
@@ -875,6 +898,14 @@ export const ProfileCardModal: React.FC<{
   onClose,
 }) => {
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [sentLocal, setSentLocal] = useState(false);
+
+  useEffect(() => {
+    setActionError(null);
+    setSentLocal(false);
+  }, [profile.uid]);
+
   const displayId = profile.numericId || profile.uid;
   const link = buildProfileLink(displayId);
 
@@ -929,6 +960,15 @@ export const ProfileCardModal: React.FC<{
           </div>
         </div>
 
+        {actionError && (
+          <p
+            role="alert"
+            className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-medium text-red-500"
+          >
+            {actionError}
+          </p>
+        )}
+
         {!isSelf && (
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             {isBlocked ? (
@@ -937,13 +977,18 @@ export const ProfileCardModal: React.FC<{
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
+                  setActionError(null);
                   try {
                     await onUnblock();
+                  } catch (err) {
+                    const msg = toReadableArabicError(err, 'تعذّر إلغاء الحظر');
+                    setActionError(msg);
+                    onNotify(msg);
                   } finally {
                     setBusy(false);
                   }
                 }}
-                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500 cursor-pointer"
+                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50 cursor-pointer"
               >
                 إلغاء الحظر
               </button>
@@ -953,13 +998,18 @@ export const ProfileCardModal: React.FC<{
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
+                  setActionError(null);
                   try {
                     await onBlock();
+                  } catch (err) {
+                    const msg = toReadableArabicError(err, 'تعذّر حظر المستخدم');
+                    setActionError(msg);
+                    onNotify(msg);
                   } finally {
                     setBusy(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-500 hover:bg-red-500/20 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-500 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
               >
                 <Ban className="h-3.5 w-3.5" />
                 <span>حظر الشخص</span>
@@ -972,16 +1022,19 @@ export const ProfileCardModal: React.FC<{
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
+                  setActionError(null);
                   try {
                     await onStartPrivateCall();
                     onClose();
                   } catch (err) {
-                    onNotify(err instanceof Error ? err.message : 'تعذّر بدء المكالمة');
+                    const msg = toReadableArabicError(err, 'تعذّر بدء المكالمة');
+                    setActionError(msg);
+                    onNotify(msg);
                   } finally {
                     setBusy(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
               >
                 <Phone className="h-3.5 w-3.5" />
                 <span>اتصال خاص</span>
@@ -989,25 +1042,58 @@ export const ProfileCardModal: React.FC<{
             )}
 
             {!isFriend && !isBlocked && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await onAddFriend();
-                    onClose();
-                  } catch (err) {
-                    onNotify(err instanceof Error ? err.message : 'تعذّر إرسال الطلب');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 cursor-pointer"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                <span>إضافة صديق</span>
-              </button>
+              hasPendingIncoming && onAcceptRequest ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setActionError(null);
+                    try {
+                      await onAcceptRequest();
+                      onClose();
+                    } catch (err) {
+                      const msg = toReadableArabicError(err, 'تعذّر قبول طلب الصداقة');
+                      setActionError(msg);
+                      onNotify(msg);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>قبول طلب الصداقة</span>
+                </button>
+              ) : hasPendingOutgoing || sentLocal ? (
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  <Check className="h-3.5 w-3.5" />
+                  <span>تم إرسال الطلب ✓</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setActionError(null);
+                    try {
+                      await onAddFriend();
+                      setSentLocal(true);
+                    } catch (err) {
+                      const msg = toReadableArabicError(err, 'تعذّر إرسال طلب الصداقة');
+                      setActionError(msg);
+                      onNotify(msg);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>{busy ? 'جارٍ الإرسال...' : 'إضافة صديق'}</span>
+                </button>
+              )
             )}
           </div>
         )}

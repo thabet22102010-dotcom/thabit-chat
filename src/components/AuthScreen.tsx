@@ -8,6 +8,7 @@ interface AuthScreenProps {
   signingIn: boolean;
   error: string | null;
   pendingInviteCode: string | null;
+  pendingProfileId?: string | null;
   isDark: boolean;
   onToggleTheme: () => void;
 }
@@ -17,6 +18,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   signingIn,
   error,
   pendingInviteCode,
+  pendingProfileId,
   isDark,
   onToggleTheme,
 }) => {
@@ -53,6 +55,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {pendingInviteCode && (
               <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-700 dark:text-indigo-300">
                 لديك رابط دعوة للانضمام إلى سيرفر (<span className="font-mono">{pendingInviteCode}</span>). سجّل الدخول للمتابعة والانضمام مباشرة.
+              </div>
+            )}
+
+            {pendingProfileId && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+                تم فتح رابط ملف شخصي (<span className="font-mono" dir="ltr">{pendingProfileId}</span>). سجّل الدخول لعرض الملف الشخصي وإرسال طلب الصداقة.
               </div>
             )}
 

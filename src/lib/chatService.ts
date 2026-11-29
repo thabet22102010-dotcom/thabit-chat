@@ -91,19 +91,90 @@ export function extractInviteCode(input: string): string {
   return trimmed.replace(/^.*invite=/, '').split('&')[0].trim();
 }
 
+const DIRECTIONAL_CHARS_RE = /[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+export function normalizeIdentifierText(input: string): string {
+  return input
+    .replace(DIRECTIONAL_CHARS_RE, '')
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .trim();
+}
+
+export function isServerInviteInput(input: string): boolean {
+  const normalized = normalizeIdentifierText(input);
+  if (!normalized) return false;
+  const hasProfileParam = /(?:^|[?&#/])(profile|uid|user)=/i.test(normalized);
+  if (hasProfileParam) return false;
+  return /(?:^|[?&#/])invite=/i.test(normalized);
+}
+
 export function extractProfileIdentifier(input: string): string {
-  const trimmed = input.trim();
-  if (!trimmed) return '';
-  try {
-    if (trimmed.includes('://') || trimmed.includes('profile=')) {
-      const url = new URL(trimmed.startsWith('http') ? trimmed : `https://example.com/${trimmed}`);
-      const param = url.searchParams.get('profile');
-      if (param) return param.trim();
+  const normalized = normalizeIdentifierText(input);
+  if (!normalized) return '';
+
+  // 1. Check for a full URL (even if wrapped inside shared text)
+  const urlMatch = normalized.match(/https?:\/\/\S+/i);
+  const candidateUrlStr = urlMatch ? urlMatch[0] : normalized;
+
+  if (
+    candidateUrlStr.includes('://') ||
+    /(?:profile|uid|user|id)=/i.test(candidateUrlStr) ||
+    candidateUrlStr.includes('/profile/')
+  ) {
+    try {
+      const normalizedUrl = candidateUrlStr.startsWith('http')
+        ? candidateUrlStr
+        : candidateUrlStr.startsWith('?')
+        ? `https://example.com/${candidateUrlStr}`
+        : `https://example.com/${candidateUrlStr.replace(/^\/+/, '')}`;
+      const url = new URL(normalizedUrl);
+      const queryValue =
+        url.searchParams.get('profile') ||
+        url.searchParams.get('uid') ||
+        url.searchParams.get('user') ||
+        url.searchParams.get('id');
+      if (queryValue) {
+        return normalizeIdentifierText(queryValue).replace(/[/#.,;!?]+$/, '');
+      }
+      if (url.hash && url.hash.includes('=')) {
+        const hashQuery = url.hash.includes('?') ? url.hash.split('?')[1] : url.hash.replace(/^#\/?/, '');
+        const hashParams = new URLSearchParams(hashQuery);
+        const hashValue =
+          hashParams.get('profile') ||
+          hashParams.get('uid') ||
+          hashParams.get('user') ||
+          hashParams.get('id');
+        if (hashValue) {
+          return normalizeIdentifierText(hashValue).replace(/[/#.,;!?]+$/, '');
+        }
+      }
+      const pathMatch = url.pathname.match(/\/profile\/([a-zA-Z0-9_-]+)/i);
+      if (pathMatch?.[1]) {
+        return normalizeIdentifierText(pathMatch[1]);
+      }
+    } catch {
+      // Fallback below
     }
-  } catch {
-    // Fallback
+    const rawParamMatch = candidateUrlStr.match(/(?:profile|uid|user)=([a-zA-Z0-9_-]+)/i);
+    if (rawParamMatch?.[1]) {
+      return normalizeIdentifierText(rawParamMatch[1]);
+    }
   }
-  return trimmed.replace(/^.*profile=/, '').split('&')[0].trim();
+
+  // 2. Strip common labels like "ID:", "ID ثابت:", "#", "@"
+  const withoutLabel = normalized
+    .replace(/^(?:id\s*ثابت|id|آي\s*دي|المعرف)\s*[:：\-]?\s*/i, '')
+    .replace(/^[#@]+/, '')
+    .trim();
+
+  // 3. If user pasted a 10-digit ID with spaces or dashes (e.g. 1234-567-890), compact digits
+  const digitsOnly = withoutLabel.replace(/[\s\-_]+/g, '');
+  if (/^[0-9]{10}$/.test(digitsOnly)) {
+    return digitsOnly;
+  }
+
+  return withoutLabel;
 }
 
 export function buildProfileLink(numericIdOrUid: string): string {
@@ -214,6 +285,9 @@ export async function syncUserProfile(user: User): Promise<UserProfile> {
 }
 
 export async function resolveUserTarget(rawInput: string): Promise<UserProfile | null> {
+  if (isServerInviteInput(rawInput)) {
+    return null;
+  }
   const cleaned = extractProfileIdentifier(rawInput);
   if (!cleaned) return null;
 
@@ -1453,9 +1527,33 @@ export async function sendFriendRequest(params: {
   user: User;
   profile?: UserProfile | null;
 }): Promise<void> {
-  const targetProfile = await resolveUserTarget(params.targetInput);
+  const rawTrimmed = params.targetInput.trim();
+  if (!rawTrimmed) {
+    throw new Error('يرجى إدخال آي دي الصديق (10 أرقام) أو رابط ملفه الشخصي.');
+  }
+
+  if (isServerInviteInput(rawTrimmed)) {
+    throw new Error(
+      'هذا رابط دعوة لسيرفر وليس رابط ملف شخصي. استخدم زر «الانضمام برابط دعوة» للانضمام إلى السيرفر.'
+    );
+  }
+
+  const cleanedIdentifier = extractProfileIdentifier(rawTrimmed);
+  if (
+    !cleanedIdentifier ||
+    (!VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(cleanedIdentifier) &&
+      !VALIDATION_LIMITS.ID_PATTERN.test(cleanedIdentifier))
+  ) {
+    throw new Error(
+      'صيغة الآي دي أو الرابط غير صالحة. أدخل آي دي مكون من 10 أرقام أو رابط الملف الشخصي الصحيح.'
+    );
+  }
+
+  const targetProfile = await resolveUserTarget(rawTrimmed);
   if (!targetProfile) {
-    throw new Error('لم يتم العثور على مستخدم بهذا الآي دي أو الرابط.');
+    throw new Error(
+      'لم يتم العثور على مستخدم مسجّل بهذا الآي دي أو الرابط. تأكد من صحة الرقم أو اطلب من صديقك فتح التطبيق أولًا.'
+    );
   }
 
   const cleanTargetUid = targetProfile.uid;
@@ -1463,15 +1561,29 @@ export async function sendFriendRequest(params: {
     throw new Error('لا يمكنك إضافة نفسك كصديق.');
   }
 
-  const blockCheck = await getDoc(doc(db, 'users', params.user.uid, 'blocks', cleanTargetUid));
-  if (blockCheck.exists()) {
-    throw new Error('هذا المستخدم موجود في قائمة الحظر لديك. قم بإلغاء الحظر أولًا.');
+  try {
+    const blockCheck = await getDoc(doc(db, 'users', params.user.uid, 'blocks', cleanTargetUid));
+    if (blockCheck.exists()) {
+      throw new Error('هذا المستخدم موجود في قائمة الحظر لديك. قم بإلغاء الحظر أولًا.');
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('الحظر')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.GET, `users/${params.user.uid}/blocks/${cleanTargetUid}`);
   }
 
   const friendRef = doc(db, 'users', params.user.uid, 'friends', cleanTargetUid);
-  const existingFriend = await getDoc(friendRef);
-  if (existingFriend.exists()) {
-    throw new Error('هذا المستخدم موجود بالفعل في قائمة أصدقائك.');
+  try {
+    const existingFriend = await getDoc(friendRef);
+    if (existingFriend.exists()) {
+      throw new Error('هذا المستخدم موجود بالفعل في قائمة أصدقائك.');
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('أصدقائك')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.GET, `users/${params.user.uid}/friends/${cleanTargetUid}`);
   }
 
   const requestId = getPairId(params.user.uid, cleanTargetUid);
@@ -1481,7 +1593,7 @@ export async function sendFriendRequest(params: {
     if (existingReq.exists()) {
       const reqData = existingReq.data() as FriendRequest;
       if (reqData.fromUid === params.user.uid) {
-        throw new Error('تم إرسال طلب صداقة لهذا المستخدم مسبقًا.');
+        throw new Error('تم إرسال طلب صداقة لهذا المستخدم مسبقًا وهو بانتظار القبول.');
       }
       throw new Error('لديك طلب صداقة وارد من هذا المستخدم بالفعل، يمكنك قبوله من قائمة الطلبات.');
     }
@@ -1497,6 +1609,10 @@ export async function sendFriendRequest(params: {
 
   const fromName = safeDisplayName(params.user, params.profile);
   const fromPhotoURL = safePhotoURL(params.user, params.profile);
+  const safeToName =
+    (targetProfile.displayName || 'مستخدم').trim().slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) ||
+    'مستخدم';
+  const safeToPhoto = (targetProfile.photoURL || '').slice(0, VALIDATION_LIMITS.PHOTO_URL_MAX_LEN);
   const notifId = generateSafeId('ntf', 14);
 
   const batch = writeBatch(db);
@@ -1506,8 +1622,8 @@ export async function sendFriendRequest(params: {
     fromName,
     fromPhotoURL,
     toUid: cleanTargetUid,
-    toName: targetProfile.displayName.slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN),
-    toPhotoURL: (targetProfile.photoURL || '').slice(0, VALIDATION_LIMITS.PHOTO_URL_MAX_LEN),
+    toName: safeToName,
+    toPhotoURL: safeToPhoto,
     status: 'pending',
     createdAt: serverTimestamp(),
   });
@@ -1542,6 +1658,10 @@ export async function acceptFriendRequest(params: {
   const dmId = request.id;
   const myName = safeDisplayName(user, profile);
   const myPhotoURL = safePhotoURL(user, profile);
+  const safeFromName =
+    (request.fromName || 'مستخدم').trim().slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) ||
+    'مستخدم';
+  const safeFromPhoto = (request.fromPhotoURL || '').slice(0, VALIDATION_LIMITS.PHOTO_URL_MAX_LEN);
 
   // Fetch sender profile to capture their 10-digit numericId if present
   let senderNumericId: string | undefined;
@@ -1567,8 +1687,8 @@ export async function acceptFriendRequest(params: {
   batch.set(doc(db, 'users', user.uid, 'friends', request.fromUid), {
     uid: request.fromUid,
     ...(senderNumericId ? { numericId: senderNumericId } : {}),
-    displayName: request.fromName,
-    photoURL: request.fromPhotoURL,
+    displayName: safeFromName,
+    photoURL: safeFromPhoto,
     dmId,
     createdAt: serverTimestamp(),
   });

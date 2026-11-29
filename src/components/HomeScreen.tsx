@@ -1,17 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Ban,
+  Check,
   Compass,
   Link2,
+  Loader2,
   MessageSquare,
   Phone,
   Plus,
   RotateCcw,
+  UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { useLongPress } from './UserContextMenu';
-import type { UserFriend, UserMembership } from '../types/chat';
+import { toReadableArabicError } from '../lib/firebase';
+import type { FriendRequest, UserFriend, UserMembership } from '../types/chat';
 
 interface HomeScreenProps {
   displayName: string;
@@ -21,6 +26,10 @@ interface HomeScreenProps {
   friends: UserFriend[];
   onlineFriendUids: Set<string>;
   blockedUids: Set<string>;
+  incomingRequests?: FriendRequest[];
+  onAcceptFriendRequest?: (req: FriendRequest) => Promise<void>;
+  onDeclineFriendRequest?: (requestId: string) => Promise<void>;
+  onNotifyToast?: (msg: string) => void;
   onSelectServer: (serverId: string) => void;
   onRejoinKickedServer: (membership: UserMembership) => void;
   onBlockServer: (membership: UserMembership) => void;
@@ -257,6 +266,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   friends,
   onlineFriendUids,
   blockedUids,
+  incomingRequests = [],
+  onAcceptFriendRequest,
+  onDeclineFriendRequest,
+  onNotifyToast,
   onSelectServer,
   onRejoinKickedServer,
   onBlockServer,
@@ -267,7 +280,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenFriendsPage,
   onOpenUserContextMenu,
 }) => {
+  const [busyReqId, setBusyReqId] = useState<string | null>(null);
   const visibleServers = memberships.filter((m) => !blockedServerIds.has(m.serverId));
+  const visibleIncoming = incomingRequests.filter((r) => !blockedUids.has(r.fromUid));
   const onlineFriends = friends.filter((f) => onlineFriendUids.has(f.uid) && !blockedUids.has(f.uid));
   const offlineFriends = friends.filter(
     (f) => !onlineFriendUids.has(f.uid) || blockedUids.has(f.uid)
@@ -305,6 +320,96 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Incoming Friend Requests Alert Banner (always visible immediately on Home) */}
+        {visibleIncoming.length > 0 && (
+          <section
+            aria-label="طلبات الصداقة الواردة"
+            className="rounded-2xl border border-indigo-500/35 bg-indigo-500/10 dark:bg-indigo-500/15 p-3.5 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                <UserPlus className="h-4 w-4 shrink-0" />
+                <span>طلبات صداقة واردة ({visibleIncoming.length})</span>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenFriendsPage}
+                className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              >
+                فتح صفحة الطلبات
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {visibleIncoming.map((req) => (
+                <div
+                  key={req.id}
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141923] px-3 py-2"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar src={req.fromPhotoURL} name={req.fromName} size="sm" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate">{req.fromName}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        أرسل لك طلب صداقة
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {onAcceptFriendRequest && (
+                      <button
+                        type="button"
+                        disabled={busyReqId === req.id}
+                        onClick={async () => {
+                          setBusyReqId(req.id);
+                          try {
+                            await onAcceptFriendRequest(req);
+                          } catch (err) {
+                            onNotifyToast?.(
+                              toReadableArabicError(err, 'تعذّر قبول طلب الصداقة.')
+                            );
+                          } finally {
+                            setBusyReqId(null);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                      >
+                        {busyReqId === req.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Check className="h-3 w-3" />
+                        )}
+                        <span>قبول</span>
+                      </button>
+                    )}
+                    {onDeclineFriendRequest && (
+                      <button
+                        type="button"
+                        disabled={busyReqId === req.id}
+                        onClick={async () => {
+                          setBusyReqId(req.id);
+                          try {
+                            await onDeclineFriendRequest(req.id);
+                          } catch (err) {
+                            onNotifyToast?.(
+                              toReadableArabicError(err, 'تعذّر رفض طلب الصداقة.')
+                            );
+                          } finally {
+                            setBusyReqId(null);
+                          }
+                        }}
+                        aria-label={`رفض طلب ${req.fromName}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/15 text-red-500 hover:bg-red-500 hover:text-white disabled:opacity-50 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* 1. Top Horizontal Row: Joined Servers with Cover Image & Active Badge */}
         <section aria-label="السيرفرات المنضم إليها" className="space-y-2.5">

@@ -60,7 +60,14 @@ import {
   X,
 } from 'lucide-react';
 import { APP_LIMITS } from './config/limits';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from './lib/firebase';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+  toReadableArabicError,
+} from './lib/firebase';
 import {
   acceptFriendRequest,
   addParticipantToPrivateCall,
@@ -761,6 +768,10 @@ export default function App() {
   const prevChannelCountsRef = useRef<Record<string, number>>({});
   const initializedNotifsRef = useRef(false);
   const seenNotifIdsRef = useRef<Set<string>>(new Set());
+  const initializedIncomingReqRef = useRef(false);
+  const seenIncomingReqIdsRef = useRef<Set<string>>(new Set());
+  const notifiedFriendReqFromUidsRef = useRef<Set<string>>(new Set());
+  const syncingProfileRef = useRef(false);
   const notifiedCallIdsRef = useRef<Set<string>>(new Set());
   const fetchedCallerProfileUidsRef = useRef<Set<string>>(new Set());
   const recentlyCreatedServersRef = useRef<Map<string, { membership: UserMembership; expiresAt: number }>>(
@@ -875,8 +886,9 @@ export default function App() {
               lastUsedAt: Date.now(),
             })
           );
-        } catch {
-          // Handled inside syncUserProfile
+        } catch (err) {
+          console.error('[auth syncUserProfile error]', err);
+          notify(toReadableArabicError(err, 'تعذّر مزامنة ملفك الشخصي. يرجى تحديث الصفحة.'));
         }
       } else {
         setUserProfile(null);
@@ -919,6 +931,10 @@ export default function App() {
         setContextMenuState(null);
         initializedNotifsRef.current = false;
         seenNotifIdsRef.current.clear();
+        initializedIncomingReqRef.current = false;
+        seenIncomingReqIdsRef.current.clear();
+        notifiedFriendReqFromUidsRef.current.clear();
+        syncingProfileRef.current = false;
         notifiedCallIdsRef.current.clear();
         fetchedCallerProfileUidsRef.current.clear();
         recentlyCreatedServersRef.current.clear();
@@ -926,7 +942,7 @@ export default function App() {
       }
     });
     return () => unsub();
-  }, []);
+  }, [notify]);
 
   // Listen to live user profile (keeps 10-digit ID, displayName, and avatar updated permanently)
   useEffect(() => {
@@ -934,9 +950,29 @@ export default function App() {
     const unsub = onSnapshot(
       doc(db, 'users', user.uid),
       (snap) => {
-        if (!snap.exists()) return;
+        if (!snap.exists()) {
+          if (!syncingProfileRef.current) {
+            syncingProfileRef.current = true;
+            syncUserProfile(user)
+              .then((prof) => setUserProfile(prof))
+              .catch((err) => console.error('[profile self-heal error]', err))
+              .finally(() => {
+                syncingProfileRef.current = false;
+              });
+          }
+          return;
+        }
         const prof = snap.data() as UserProfile;
         setUserProfile(prof);
+        if (!prof.numericId && !syncingProfileRef.current) {
+          syncingProfileRef.current = true;
+          syncUserProfile(user)
+            .then((repaired) => setUserProfile(repaired))
+            .catch((err) => console.error('[numericId self-heal error]', err))
+            .finally(() => {
+              syncingProfileRef.current = false;
+            });
+        }
         setRecentAccounts(
           saveRecentAccountEntry({
             uid: user.uid,
@@ -948,7 +984,9 @@ export default function App() {
           })
         );
       },
-      () => {}
+      (err) => {
+        console.error('[profile snapshot error]', err);
+      }
     );
     return () => unsub();
   }, [authReady, user]);
@@ -1088,7 +1126,10 @@ export default function App() {
           notify('لم يتم العثور على ملف شخصي بهذا الرابط.');
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (!active) return;
+        notify(toReadableArabicError(err, 'تعذّر فتح رابط الملف الشخصي.'));
+      })
       .finally(() => {
         if (!active) return;
         setPendingProfileId(null);
@@ -1224,18 +1265,27 @@ export default function App() {
     blockedUidsRef.current = blockedUids;
   }, [blockedUids]);
 
-  // Listen to user's notifications in real time
+  // Listen to user's notifications in real time (sort client-side so pending server timestamps never drop docs)
   useEffect(() => {
     if (!authReady || !user) return;
-    const q = query(
-      collection(db, 'users', user.uid, 'notifications'),
-      orderBy('createdAt', 'desc'),
-      limit(50)
-    );
+    const notifCol = collection(db, 'users', user.uid, 'notifications');
     const unsub = onSnapshot(
-      q,
+      notifCol,
       (snapshot) => {
-        const list = snapshot.docs.map((d) => d.data() as UserNotification);
+        const list = snapshot.docs
+          .map((d) => d.data() as UserNotification)
+          .sort((a, b) => {
+            const aMs =
+              a.createdAt && typeof a.createdAt.toMillis === 'function'
+                ? a.createdAt.toMillis()
+                : Date.now();
+            const bMs =
+              b.createdAt && typeof b.createdAt.toMillis === 'function'
+                ? b.createdAt.toMillis()
+                : Date.now();
+            return bMs - aMs;
+          })
+          .slice(0, 50);
         setNotifications(list);
 
         if (!initializedNotifsRef.current) {
@@ -1253,7 +1303,11 @@ export default function App() {
           if (blockedUidsRef.current.has(n.fromUid)) return;
 
           const curSettings = notificationSettingsRef.current;
-          if (n.type === 'friend_request' && !curSettings.enableFriendRequests) return;
+          if (n.type === 'friend_request') {
+            if (!curSettings.enableFriendRequests) return;
+            if (notifiedFriendReqFromUidsRef.current.has(n.fromUid)) return;
+            notifiedFriendReqFromUidsRef.current.add(n.fromUid);
+          }
           if (n.type === 'server_invite' && !curSettings.enableServerInvites) return;
           if (n.type === 'call_invite' && n.callId && activePrivateCallIdRef.current === n.callId) return;
           if (n.type === 'dm_message') {
@@ -1277,7 +1331,11 @@ export default function App() {
         });
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/notifications`);
+        try {
+          handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/notifications`);
+        } catch (wrapped) {
+          notify(toReadableArabicError(wrapped, 'تعذّر تحميل الإشعارات'));
+        }
       }
     );
     return () => unsub();
@@ -1984,23 +2042,40 @@ export default function App() {
     return () => unsub();
   }, [authReady, user, voice.activeVoice]);
 
-  // Friends listener
+  // Friends listener (sort client-side so newly accepted friends with pending timestamps appear immediately)
   useEffect(() => {
     if (!authReady || !user) return;
-    const q = query(collection(db, 'users', user.uid, 'friends'), orderBy('createdAt', 'asc'));
+    const friendsCol = collection(db, 'users', user.uid, 'friends');
     const unsub = onSnapshot(
-      q,
+      friendsCol,
       (snapshot) => {
-        setFriends(snapshot.docs.map((d) => d.data() as UserFriend));
+        const list = snapshot.docs
+          .map((d) => d.data() as UserFriend)
+          .sort((a, b) => {
+            const aMs =
+              a.createdAt && typeof a.createdAt.toMillis === 'function'
+                ? a.createdAt.toMillis()
+                : Number.MAX_SAFE_INTEGER;
+            const bMs =
+              b.createdAt && typeof b.createdAt.toMillis === 'function'
+                ? b.createdAt.toMillis()
+                : Number.MAX_SAFE_INTEGER;
+            return aMs - bMs;
+          });
+        setFriends(list);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/friends`);
+        try {
+          handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/friends`);
+        } catch (wrapped) {
+          notify(toReadableArabicError(wrapped, 'تعذّر تحميل قائمة الأصدقاء'));
+        }
       }
     );
     return () => unsub();
-  }, [authReady, user]);
+  }, [authReady, user, notify]);
 
-  // Friend requests listeners (incoming + outgoing)
+  // Friend requests listeners (incoming + outgoing) + instant in-app alert guarantee
   useEffect(() => {
     if (!authReady || !user) return;
     const inQ = query(collection(db, 'friendRequests'), where('toUid', '==', user.uid));
@@ -2008,20 +2083,90 @@ export default function App() {
 
     const unsubIn = onSnapshot(
       inQ,
-      (snap) => setIncomingRequests(snap.docs.map((d) => d.data() as FriendRequest)),
-      (err) => handleFirestoreError(err, OperationType.LIST, 'friendRequests')
+      (snap) => {
+        const list = snap.docs
+          .map((d) => d.data() as FriendRequest)
+          .sort((a, b) => {
+            const aMs =
+              a.createdAt && typeof a.createdAt.toMillis === 'function'
+                ? a.createdAt.toMillis()
+                : Date.now();
+            const bMs =
+              b.createdAt && typeof b.createdAt.toMillis === 'function'
+                ? b.createdAt.toMillis()
+                : Date.now();
+            return bMs - aMs;
+          });
+        setIncomingRequests(list);
+
+        if (!initializedIncomingReqRef.current) {
+          list.forEach((r) => seenIncomingReqIdsRef.current.add(r.id));
+          initializedIncomingReqRef.current = true;
+          const visible = list.filter((r) => !blockedUidsRef.current.has(r.fromUid));
+          if (visible.length > 0 && notificationSettingsRef.current.enableFriendRequests) {
+            const summary =
+              visible.length === 1
+                ? `لديك طلب صداقة وارد من ${visible[0].fromName}`
+                : `لديك ${visible.length} طلبات صداقة واردة`;
+            visible.forEach((r) => notifiedFriendReqFromUidsRef.current.add(r.fromUid));
+            notify(summary);
+          }
+          return;
+        }
+
+        snap.docChanges().forEach((change) => {
+          if (change.type !== 'added') return;
+          const req = change.doc.data() as FriendRequest;
+          if (seenIncomingReqIdsRef.current.has(req.id)) return;
+          seenIncomingReqIdsRef.current.add(req.id);
+          if (blockedUidsRef.current.has(req.fromUid)) return;
+          if (!notificationSettingsRef.current.enableFriendRequests) return;
+          if (notifiedFriendReqFromUidsRef.current.has(req.fromUid)) return;
+          notifiedFriendReqFromUidsRef.current.add(req.fromUid);
+          notify(`طلب صداقة جديد من ${req.fromName}`);
+          triggerBrowserNotification('طلب صداقة جديد', `أرسل لك ${req.fromName} طلب صداقة`);
+        });
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'friendRequests');
+        } catch (wrapped) {
+          notify(toReadableArabicError(wrapped, 'تعذّر تحميل طلبات الصداقة الواردة'));
+        }
+      }
     );
     const unsubOut = onSnapshot(
       outQ,
-      (snap) => setOutgoingRequests(snap.docs.map((d) => d.data() as FriendRequest)),
-      (err) => handleFirestoreError(err, OperationType.LIST, 'friendRequests')
+      (snap) => {
+        const list = snap.docs
+          .map((d) => d.data() as FriendRequest)
+          .sort((a, b) => {
+            const aMs =
+              a.createdAt && typeof a.createdAt.toMillis === 'function'
+                ? a.createdAt.toMillis()
+                : Date.now();
+            const bMs =
+              b.createdAt && typeof b.createdAt.toMillis === 'function'
+                ? b.createdAt.toMillis()
+                : Date.now();
+            return bMs - aMs;
+          });
+        setOutgoingRequests(list);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'friendRequests');
+        } catch (wrapped) {
+          notify(toReadableArabicError(wrapped, 'تعذّر تحميل طلبات الصداقة المرسلة'));
+        }
+      }
     );
 
     return () => {
       unsubIn();
       unsubOut();
     };
-  }, [authReady, user]);
+  }, [authReady, user, notify, triggerBrowserNotification]);
 
   // DM threads listener
   useEffect(() => {
@@ -2760,6 +2905,7 @@ export default function App() {
           signingIn={signingIn}
           error={authError}
           pendingInviteCode={pendingInviteCode}
+          pendingProfileId={pendingProfileId}
           isDark={isDark}
           onToggleTheme={() => setIsDark((d) => !d)}
         />
@@ -3074,6 +3220,11 @@ export default function App() {
             }
             onAcceptRequest={async (req) => {
               await acceptFriendRequest({ request: req, user, profile: userProfile });
+              notifications
+                .filter((n) => !n.read && n.type === 'friend_request' && n.fromUid === req.fromUid)
+                .forEach((n) => {
+                  markNotificationRead({ uid: user.uid, notifId: n.id }).catch(() => {});
+                });
               setSelectedFriendUid(req.fromUid);
               notify(`أصبحتما صديقين مع ${req.fromName}`);
             }}
@@ -3838,9 +3989,14 @@ export default function App() {
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="فتح قائمة السيرفرات والقنوات"
-              className="flex md:hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
+              className="relative flex md:hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
             >
               <Menu className="h-5 w-5" />
+              {friendsBadgeCount > 0 && (
+                <span className="absolute top-1 left-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white tabular-nums ring-2 ring-white dark:ring-[#141821]">
+                  {friendsBadgeCount > 99 ? '99+' : friendsBadgeCount}
+                </span>
+              )}
             </button>
 
             <button
@@ -4141,6 +4297,21 @@ export default function App() {
             friends={friends}
             onlineFriendUids={onlineFriendUids}
             blockedUids={blockedUids}
+            incomingRequests={incomingRequests}
+            onAcceptFriendRequest={async (req) => {
+              await acceptFriendRequest({ request: req, user, profile: userProfile });
+              notifications
+                .filter((n) => !n.read && n.type === 'friend_request' && n.fromUid === req.fromUid)
+                .forEach((n) => {
+                  markNotificationRead({ uid: user.uid, notifId: n.id }).catch(() => {});
+                });
+              notify(`أصبحتما صديقين مع ${req.fromName}`);
+            }}
+            onDeclineFriendRequest={async (reqId) => {
+              await declineOrCancelFriendRequest(reqId);
+              notify('تم رفض طلب الصداقة');
+            }}
+            onNotifyToast={notify}
             onSelectServer={(serverId) => {
               switchViewMode('servers');
               setSelectedServerId(serverId);
@@ -5120,7 +5291,7 @@ export default function App() {
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-900 dark:bg-[#1C2230] px-4 py-2.5 text-xs font-semibold text-white shadow-xl max-w-[90vw] truncate"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] rounded-xl border border-slate-200 dark:border-white/10 bg-slate-900 dark:bg-[#1C2230] px-4 py-2.5 text-xs font-semibold text-white shadow-xl max-w-[92vw] sm:max-w-md whitespace-normal text-center leading-relaxed"
         >
           {toastMsg}
         </div>
@@ -5219,6 +5390,8 @@ export default function App() {
           isSelf={profileCardTarget.uid === user.uid}
           isFriend={friends.some((f) => f.uid === profileCardTarget.uid)}
           isBlocked={blockedUids.has(profileCardTarget.uid)}
+          hasPendingOutgoing={outgoingRequests.some((r) => r.toUid === profileCardTarget.uid)}
+          hasPendingIncoming={incomingRequests.some((r) => r.fromUid === profileCardTarget.uid)}
           onAddFriend={async () => {
             await sendFriendRequest({
               targetInput: profileCardTarget.numericId || profileCardTarget.uid,
@@ -5226,6 +5399,18 @@ export default function App() {
               profile: userProfile,
             });
             notify(`تم إرسال طلب صداقة إلى ${profileCardTarget.displayName}`);
+          }}
+          onAcceptRequest={async () => {
+            const matching = incomingRequests.find((r) => r.fromUid === profileCardTarget.uid);
+            if (!matching) return;
+            await acceptFriendRequest({ request: matching, user, profile: userProfile });
+            notifications
+              .filter((n) => !n.read && n.type === 'friend_request' && n.fromUid === matching.fromUid)
+              .forEach((n) => {
+                markNotificationRead({ uid: user.uid, notifId: n.id }).catch(() => {});
+              });
+            setSelectedFriendUid(matching.fromUid);
+            notify(`أصبحتما صديقين مع ${matching.fromName}`);
           }}
           onStartPrivateCall={async () => {
             await handleStartPrivateCall({
@@ -5761,9 +5946,15 @@ export default function App() {
           onOpenProfile={() => {
             resolveUserTarget(contextMenuState.target.numericId || contextMenuState.target.uid)
               .then((p) => {
-                if (p) setProfileCardTarget(p);
+                if (p) {
+                  setProfileCardTarget(p);
+                } else {
+                  notify('تعذّر العثور على ملف المستخدم');
+                }
               })
-              .catch(() => {});
+              .catch((err) => {
+                notify(toReadableArabicError(err, 'تعذّر فتح الملف الشخصي'));
+              });
           }}
           onToggleServerMute={
             activeServer && contextMenuState.target.member
