@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Public display profile for a signed-in user (no PII such as email).",
+      "description": "Public display profile for a signed-in user (no PII such as email), including a 10-digit numeric ID.",
       "type": "object",
       "properties": {
         "uid": {
@@ -10,6 +10,12 @@
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "numericId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{10}$"
         },
         "displayName": {
           "type": "string",
@@ -19,7 +25,7 @@
         "photoURL": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 250000
         },
         "createdAt": {
           "type": "string",
@@ -31,6 +37,187 @@
         }
       },
       "required": ["uid", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "NumericIdIndex": {
+      "title": "NumericIdIndex",
+      "description": "Unique lookup index mapping a 10-digit numeric user ID to a Firebase UID.",
+      "type": "object",
+      "properties": {
+        "numericId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{10}$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["numericId", "uid", "updatedAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Persistent user background customization settings (app name locked to THABET - ثابت).",
+      "type": "object",
+      "properties": {
+        "customAppName": {
+          "type": "string",
+          "enum": ["THABET - ثابت"]
+        },
+        "backgroundPreset": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "customBackgroundImage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 350000
+        },
+        "backgroundOverlayOpacity": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["customAppName", "backgroundPreset", "customBackgroundImage", "backgroundOverlayOpacity", "updatedAt"]
+    },
+    "UserBlock": {
+      "title": "UserBlock",
+      "description": "Blocked user or blocked friend record owned by the current user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "numericId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["user", "friend"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "photoURL", "category", "createdAt"]
+    },
+    "MemberVolume": {
+      "title": "MemberVolume",
+      "description": "Per-user local voice volume preference (0-200%) for another member.",
+      "type": "object",
+      "properties": {
+        "targetUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "volume": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["targetUid", "volume", "updatedAt"]
+    },
+    "UserMeme": {
+      "title": "UserMeme",
+      "description": "Personal meme image/GIF saved by the user (max 30 per user).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 450000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "imageDataUrl", "createdAt"]
+    },
+    "SoundClip": {
+      "title": "SoundClip",
+      "description": "Soundboard audio clip (strictly <= 10 seconds duration).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "audioDataUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 650000
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "audioDataUrl", "durationSec", "createdBy", "createdAt"]
     },
     "UserMembership": {
       "title": "UserMembership",
@@ -85,6 +272,11 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "numericId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10
+        },
         "displayName": {
           "type": "string",
           "minLength": 1,
@@ -93,7 +285,7 @@
         "photoURL": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 250000
         },
         "dmId": {
           "type": "string",
@@ -133,7 +325,7 @@
         "fromPhotoURL": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 250000
         },
         "toUid": {
           "type": "string",
@@ -149,7 +341,7 @@
         "toPhotoURL": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 250000
         },
         "status": {
           "type": "string",
@@ -208,7 +400,7 @@
     },
     "DirectMessage": {
       "title": "DirectMessage",
-      "description": "A real-time private message inside a direct message thread.",
+      "description": "A real-time private message inside a direct message thread (supports text, memes, and short sound clips).",
       "type": "object",
       "properties": {
         "id": {
@@ -237,12 +429,35 @@
         "senderPhotoURL": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 250000
         },
         "text": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 2000
+        },
+        "memeUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 450000
+        },
+        "memeTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "soundUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 650000
+        },
+        "soundTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "soundDuration": {
+          "type": "number"
         },
         "createdAt": {
           "type": "string",
@@ -296,7 +511,7 @@
         "fromPhotoURL": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 250000
         },
         "serverId": {
           "type": "string",
@@ -387,7 +602,7 @@
     },
     "Server": {
       "title": "Server",
-      "description": "A chat server owned by a user with text/voice channels and members.",
+      "description": "A chat server owned by a user supporting up to 50 members/IDs and 50 server sound clips.",
       "type": "object",
       "properties": {
         "id": {
@@ -418,6 +633,12 @@
           "minLength": 6,
           "maxLength": 32,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "maxMembers": {
+          "type": "number"
+        },
+        "maxSounds": {
+          "type": "number"
         },
         "createdAt": {
           "type": "string",
@@ -457,7 +678,7 @@
     },
     "ServerMember": {
       "title": "ServerMember",
-      "description": "A member record inside a server, serving as the authorization and moderation source of truth.",
+      "description": "A member record inside a server with moderation states, immutable 10-digit ID, and pending voice move directives.",
       "type": "object",
       "properties": {
         "uid": {
@@ -465,6 +686,11 @@
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "numericId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10
         },
         "displayName": {
           "type": "string",
@@ -474,7 +700,7 @@
         "photoURL": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 250000
         },
         "role": {
           "type": "string",
@@ -486,12 +712,11 @@
           "maxLength": 32,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
-        "serverMuted": {
-          "type": "boolean"
-        },
-        "serverDeafened": {
-          "type": "boolean"
-        },
+        "serverMuted": { "type": "boolean" },
+        "serverDeafened": { "type": "boolean" },
+        "pendingVoiceMoveChannelId": { "type": "string", "maxLength": 128 },
+        "pendingVoiceMoveChannelName": { "type": "string", "maxLength": 50 },
+        "pendingVoiceMoveNonce": { "type": "string", "maxLength": 64 },
         "joinedAt": {
           "type": "string",
           "format": "date-time"
@@ -540,13 +765,8 @@
           "type": "string",
           "enum": ["text", "voice"]
         },
-        "messageCount": {
-          "type": "number"
-        },
-        "lastMessageAt": {
-          "type": "string",
-          "format": "date-time"
-        },
+        "messageCount": { "type": "number" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
         "lastMessageSenderId": {
           "type": "string",
           "minLength": 1,
@@ -568,7 +788,7 @@
     },
     "VoiceParticipant": {
       "title": "VoiceParticipant",
-      "description": "An active participant in a voice channel (max 5 per channel).",
+      "description": "An active participant in a voice channel.",
       "type": "object",
       "properties": {
         "uid": {
@@ -585,7 +805,7 @@
         "photoURL": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 250000
         },
         "isMuted": { "type": "boolean" },
         "isDeafened": { "type": "boolean" },
@@ -609,7 +829,7 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 128,
+          "maxLength": 260,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "callerId": {
@@ -664,11 +884,7 @@
           "minLength": 1,
           "maxLength": 2000
         },
-        "sdpMid": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 64
-        },
+        "sdpMid": { "type": "string", "minLength": 0, "maxLength": 64 },
         "sdpMLineIndex": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
@@ -676,7 +892,7 @@
     },
     "Message": {
       "title": "Message",
-      "description": "A real-time chat message in a server text channel.",
+      "description": "A real-time chat message in a server text channel (supports text, memes, and short sound clips).",
       "type": "object",
       "properties": {
         "id": {
@@ -711,12 +927,48 @@
         "senderPhotoURL": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 250000
         },
         "text": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 2000
+        },
+        "memeUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 450000
+        },
+        "memeTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "soundUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 650000
+        },
+        "soundTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "soundDuration": {
+          "type": "number"
+        },
+        "isBot": {
+          "type": "boolean"
+        },
+        "mediaLinkUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "mediaLinkTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
         },
         "createdAt": {
           "type": "string",
@@ -724,6 +976,62 @@
         }
       },
       "required": ["id", "serverId", "channelId", "senderId", "senderName", "senderPhotoURL", "text", "createdAt"]
+    },
+    "ServerMusicState": {
+      "title": "ServerMusicState",
+      "description": "Synchronized Music Bot playback state and queue inside a server.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["state"]
+        },
+        "serverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trackUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "trackTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["youtube", "audio", "video", "link", "none"]
+        },
+        "youtubeVideoId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "isPlaying": { "type": "boolean" },
+        "requestedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requestedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "queue": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "serverId", "trackUrl", "trackTitle", "sourceType", "isPlaying", "requestedBy", "requestedByName", "queue", "updatedAt"]
     },
     "Invite": {
       "title": "Invite",
@@ -768,51 +1076,79 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Public display profile (no PII); readable by signed-in users by exact ID, writable only by owner."
+      "description": "Public display profile with 10-digit numericId (no PII)."
+    },
+    "/numericIds/{numericId}": {
+      "schema": { "$ref": "#/entities/NumericIdIndex" },
+      "description": "Unique 10-digit ID lookup index mapping to Firebase UID."
     },
     "/users/{userId}/memberships/{serverId}": {
       "schema": { "$ref": "#/entities/UserMembership" },
-      "description": "User's joined or soft-kicked server index, readable only by the user."
+      "description": "User's joined or soft-kicked server index."
     },
     "/users/{userId}/friends/{friendId}": {
       "schema": { "$ref": "#/entities/UserFriend" },
-      "description": "User's accepted friends list, readable only by the user."
+      "description": "User's accepted friends list."
+    },
+    "/users/{userId}/blocks/{blockedUid}": {
+      "schema": { "$ref": "#/entities/UserBlock" },
+      "description": "Blocked users and blocked friends managed by the user."
+    },
+    "/users/{userId}/memberVolumes/{targetUid}": {
+      "schema": { "$ref": "#/entities/MemberVolume" },
+      "description": "User's local per-member volume settings (0-200%)."
+    },
+    "/users/{userId}/memes/{memeId}": {
+      "schema": { "$ref": "#/entities/UserMeme" },
+      "description": "Personal memes library (up to 30)."
+    },
+    "/users/{userId}/sounds/{soundId}": {
+      "schema": { "$ref": "#/entities/SoundClip" },
+      "description": "Personal soundboard clips (up to 30, <= 10s each)."
     },
     "/users/{userId}/notifications/{notifId}": {
       "schema": { "$ref": "#/entities/UserNotification" },
-      "description": "Real-time notifications for friend requests, server invites, and direct messages."
+      "description": "Real-time notifications."
     },
     "/users/{userId}/settings/{settingId}": {
-      "schema": { "$ref": "#/entities/NotificationSettings" },
-      "description": "User notification and mute preferences."
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "User notification preferences and app customization settings."
     },
     "/users/{userId}/readStates/{targetId}": {
       "schema": { "$ref": "#/entities/ReadState" },
-      "description": "Per-channel and per-DM read counters for unread badge calculation."
+      "description": "Per-channel and per-DM read counters."
     },
     "/friendRequests/{requestId}": {
       "schema": { "$ref": "#/entities/FriendRequest" },
-      "description": "Pending friend requests readable only by sender or recipient."
+      "description": "Pending friend requests."
     },
     "/directMessages/{dmId}": {
       "schema": { "$ref": "#/entities/DirectMessageThread" },
-      "description": "Private 1-on-1 direct message thread between two friends."
+      "description": "Private 1-on-1 direct message thread."
     },
     "/directMessages/{dmId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/DirectMessage" },
-      "description": "Real-time private messages readable and writable only by the two thread participants."
+      "description": "Real-time private messages."
     },
     "/servers/{serverId}": {
       "schema": { "$ref": "#/entities/Server" },
-      "description": "Server metadata readable only by verified server members."
+      "description": "Server metadata supporting up to 50 IDs/members and 50 sound clips."
     },
     "/servers/{serverId}/bans/{bannedUid}": {
       "schema": { "$ref": "#/entities/ServerBan" },
-      "description": "Permanent ban records managed exclusively by the server owner."
+      "description": "Permanent ban records."
     },
     "/servers/{serverId}/members/{memberId}": {
       "schema": { "$ref": "#/entities/ServerMember" },
-      "description": "Authoritative server membership records; owner can moderate mute/deafen, soft-kick, or permanently ban."
+      "description": "Authoritative server membership records, moderation states, immutable numericId, and voice move directives."
+    },
+    "/servers/{serverId}/music/{docId}": {
+      "schema": { "$ref": "#/entities/ServerMusicState" },
+      "description": "Synchronized Music Bot playback state and queue inside a server."
+    },
+    "/servers/{serverId}/sounds/{soundId}": {
+      "schema": { "$ref": "#/entities/SoundClip" },
+      "description": "Server soundboard clips (up to 50, <= 10s each)."
     },
     "/servers/{serverId}/channels/{channelId}": {
       "schema": { "$ref": "#/entities/Channel" },
@@ -820,23 +1156,23 @@
     },
     "/servers/{serverId}/channels/{channelId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/Message" },
-      "description": "Real-time messages inside a channel; strict member-only read/create, owner or sender delete."
+      "description": "Real-time messages inside a channel."
     },
     "/servers/{serverId}/channels/{channelId}/voiceParticipants/{participantId}": {
       "schema": { "$ref": "#/entities/VoiceParticipant" },
-      "description": "Active participants inside a voice channel (max 5)."
+      "description": "Active participants inside a voice channel."
     },
     "/servers/{serverId}/channels/{channelId}/voiceSignals/{roomId}": {
       "schema": { "$ref": "#/entities/VoiceSignal" },
-      "description": "WebRTC SDP signaling room between two voice channel participants."
+      "description": "WebRTC SDP signaling room."
     },
     "/servers/{serverId}/channels/{channelId}/voiceSignals/{roomId}/candidates/{candidateId}": {
       "schema": { "$ref": "#/entities/IceCandidate" },
-      "description": "WebRTC ICE candidates for a voice signaling room."
+      "description": "WebRTC ICE candidates."
     },
     "/invites/{inviteCode}": {
       "schema": { "$ref": "#/entities/Invite" },
-      "description": "Single-document lookup by unguessable invite code (list disabled)."
+      "description": "Single-document lookup by unguessable invite code."
     }
   }
 }

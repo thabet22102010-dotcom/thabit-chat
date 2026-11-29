@@ -1,54 +1,82 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowRightLeft,
   Ban,
   Check,
   Copy,
   Hash,
+  HeadphoneOff,
   Headphones,
   Link2,
+  Mic,
+  MicOff,
+  Music,
+  PhoneOff,
+  Play,
+  Plus,
   RefreshCw,
+  Settings,
   ShieldBan,
+  Sliders,
+  Trash2,
+  Upload,
   UserMinus,
   UserPlus,
+  Volume2,
   X,
 } from 'lucide-react';
+import { Avatar } from './Avatar';
+import { buildProfileLink } from '../lib/chatService';
+import { playAudioDataUrl, processSoundClipFile } from '../lib/mediaUtils';
 import {
   SERVER_COLOR_PALETTE,
   VALIDATION_LIMITS,
   type ChannelType,
+  type ChatServer,
   type ServerBan,
   type ServerInvite,
   type ServerMember,
+  type SoundClip,
+  type TextChannel,
   type UserFriend,
   type UserMembership,
+  type UserProfile,
 } from '../types/chat';
 
 interface BaseModalProps {
   title: string;
   onClose: () => void;
+  maxWidthClass?: string;
   children: React.ReactNode;
 }
 
-const BaseModal: React.FC<BaseModalProps> = ({ title, onClose, children }) => {
+const BaseModal: React.FC<BaseModalProps> = ({
+  title,
+  onClose,
+  maxWidthClass = 'max-w-md',
+  children,
+}) => {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141923] text-slate-900 dark:text-slate-100 p-6 shadow-2xl">
-        <div className="flex items-center justify-between gap-4 mb-5">
-          <h2 className="font-display text-lg font-bold">{title}</h2>
+      <div
+        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141923] text-slate-900 dark:text-slate-100 p-6 shadow-2xl overflow-hidden`}
+      >
+        <div className="flex items-center justify-between gap-4 mb-5 shrink-0">
+          <h2 className="font-display text-lg font-bold truncate">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="إغلاق النافذة"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        {children}
+        <div className="overflow-y-auto flex-1 pr-0.5">{children}</div>
       </div>
     </div>
   );
@@ -100,6 +128,9 @@ export const CreateServerModal: React.FC<{
             placeholder="مثال: مجتمع المطورين العرب"
             className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            يدعم السيرفر حتى {VALIDATION_LIMITS.MAX_SERVER_MEMBERS} عضوًا (آي دي) و{VALIDATION_LIMITS.MAX_SERVER_SOUNDS} مقطعًا صوتيًا.
+          </p>
         </div>
 
         <div>
@@ -124,9 +155,7 @@ export const CreateServerModal: React.FC<{
           </div>
         </div>
 
-        {error && (
-          <p className="text-xs font-medium text-red-500">{error}</p>
-        )}
+        {error && <p className="text-xs font-medium text-red-500">{error}</p>}
 
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
@@ -340,7 +369,9 @@ export const InviteFriendsModal: React.FC<{
         </div>
 
         <div className="flex items-center justify-between pt-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>رمز الدعوة: <strong className="font-mono text-slate-800 dark:text-slate-200">{currentCode}</strong></span>
+          <span>
+            رمز الدعوة: <strong className="font-mono text-slate-800 dark:text-slate-200">{currentCode}</strong>
+          </span>
           <button
             type="button"
             onClick={handleRegenerate}
@@ -494,6 +525,759 @@ export const JoinInviteModal: React.FC<{
   );
 };
 
+/* ---------------- Profile Card Modal (?profile=XXXXXXXXXX) ---------------- */
+export const ProfileCardModal: React.FC<{
+  profile: UserProfile;
+  isSelf: boolean;
+  isFriend: boolean;
+  isBlocked: boolean;
+  onAddFriend: () => Promise<void>;
+  onBlock: () => Promise<void>;
+  onUnblock: () => Promise<void>;
+  onNotify: (msg: string) => void;
+  onClose: () => void;
+}> = ({
+  profile,
+  isSelf,
+  isFriend,
+  isBlocked,
+  onAddFriend,
+  onBlock,
+  onUnblock,
+  onNotify,
+  onClose,
+}) => {
+  const [busy, setBusy] = useState(false);
+  const displayId = profile.numericId || profile.uid;
+  const link = buildProfileLink(displayId);
+
+  return (
+    <BaseModal title="بطاقة الملف الشخصي" onClose={onClose}>
+      <div className="space-y-5">
+        <div className="flex items-center gap-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-4">
+          <Avatar src={profile.photoURL} name={profile.displayName} size="lg" className="!h-14 !w-14" />
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display text-base font-bold truncate">{profile.displayName}</h3>
+            <p className="text-xs font-mono text-indigo-600 dark:text-indigo-400 mt-0.5" dir="ltr">
+              ID: {displayId}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2">
+            <div className="min-w-0">
+              <span className="block text-[10px] font-semibold text-slate-500">آي دي الملف (10 أرقام)</span>
+              <code className="text-xs font-mono font-bold" dir="ltr">{displayId}</code>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(displayId);
+                onNotify('تم نسخ الآي دي الرقمي');
+              }}
+              className="rounded-lg bg-indigo-500/10 px-2.5 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 cursor-pointer"
+            >
+              نسخ الرقم
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <span className="block text-[10px] font-semibold text-slate-500">رابط الملف الشخصي</span>
+              <p className="text-[11px] font-mono truncate text-slate-600 dark:text-slate-300" dir="ltr">
+                {link}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(link);
+                onNotify('تم نسخ رابط الملف الشخصي');
+              }}
+              className="rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 shrink-0 cursor-pointer"
+            >
+              نسخ الرابط
+            </button>
+          </div>
+        </div>
+
+        {!isSelf && (
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            {isBlocked ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await onUnblock();
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500 cursor-pointer"
+              >
+                إلغاء الحظر
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await onBlock();
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-500 hover:bg-red-500/20 cursor-pointer"
+              >
+                <Ban className="h-3.5 w-3.5" />
+                <span>حظر الشخص</span>
+              </button>
+            )}
+
+            {!isFriend && !isBlocked && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await onAddFriend();
+                    onClose();
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'تعذّر إرسال الطلب');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>إضافة صديق</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </BaseModal>
+  );
+};
+
+/* ---------------- Member Action & Local Volume Modal ---------------- */
+export const MemberActionModal: React.FC<{
+  member: ServerMember;
+  serverName: string;
+  isSelf: boolean;
+  isServerOwner: boolean;
+  localVolume: number;
+  currentVoiceChannelId: string | null;
+  voiceChannels: TextChannel[];
+  onChangeLocalVolume: (volume: number) => void;
+  onSaveLocalVolume: (volume: number) => Promise<void>;
+  onToggleServerMute?: () => Promise<void>;
+  onToggleServerDeafen?: () => Promise<void>;
+  onDisconnectFromVoice?: () => Promise<void>;
+  onMoveVoiceChannel?: (targetChannelId: string, targetChannelName: string) => Promise<void>;
+  onOpenRemoveChoice?: () => void;
+  onBlockUser?: () => Promise<void>;
+  onNotify: (msg: string) => void;
+  onClose: () => void;
+}> = ({
+  member,
+  isSelf,
+  isServerOwner,
+  localVolume,
+  currentVoiceChannelId,
+  voiceChannels,
+  onChangeLocalVolume,
+  onSaveLocalVolume,
+  onToggleServerMute,
+  onToggleServerDeafen,
+  onDisconnectFromVoice,
+  onMoveVoiceChannel,
+  onOpenRemoveChoice,
+  onBlockUser,
+  onNotify,
+  onClose,
+}) => {
+  const [volDraft, setVolDraft] = useState(localVolume);
+  const [targetMoveChannelId, setTargetMoveChannelId] = useState<string>(
+    voiceChannels.find((c) => c.id !== currentVoiceChannelId)?.id || ''
+  );
+  const [busyAction, setBusyAction] = useState(false);
+
+  useEffect(() => {
+    setVolDraft(localVolume);
+  }, [localVolume]);
+
+  const canModerateMember = isServerOwner && !isSelf && member.role !== 'owner';
+  const otherVoiceChannels = voiceChannels.filter((c) => c.id !== currentVoiceChannelId);
+
+  return (
+    <BaseModal title={`إدارة العضو · ${member.displayName}`} onClose={onClose}>
+      <div className="space-y-5">
+        {/* Member Header */}
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <Avatar src={member.photoURL} name={member.displayName} size="md" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold truncate">{member.displayName}</p>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <span>ID ثابت: {member.numericId || member.uid}</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              await navigator.clipboard.writeText(member.numericId || member.uid);
+              onNotify('تم نسخ آي دي العضو');
+            }}
+            title="نسخ آي دي العضو"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+          >
+            <Copy className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Local Per-User Volume Control (0% to 200%) */}
+        {!isSelf && (
+          <section className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sliders className="h-4 w-4 text-indigo-500" />
+                <span className="text-xs font-bold">مستوى صوت هذا العضو لديك (محليًا)</span>
+              </div>
+              <span className="rounded-lg bg-indigo-600 px-2 py-0.5 text-xs font-mono font-bold text-white tabular-nums">
+                {volDraft}%
+              </span>
+            </div>
+
+            <input
+              type="range"
+              min={0}
+              max={200}
+              step={5}
+              value={volDraft}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setVolDraft(next);
+                onChangeLocalVolume(next);
+              }}
+              onMouseUp={() => onSaveLocalVolume(volDraft)}
+              onTouchEnd={() => onSaveLocalVolume(volDraft)}
+              className="w-full accent-indigo-600 cursor-pointer"
+            />
+
+            <div className="flex items-center justify-between gap-1.5">
+              {[0, 50, 100, 150, 200].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={async () => {
+                    setVolDraft(preset);
+                    onChangeLocalVolume(preset);
+                    await onSaveLocalVolume(preset);
+                  }}
+                  className={`flex-1 rounded-lg py-1 text-[11px] font-mono font-semibold cursor-pointer transition-colors ${
+                    volDraft === preset
+                      ? 'bg-indigo-600 text-white'
+                      : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {preset}%
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+
+
+        {/* Owner Voice & Server Moderation */}
+        {canModerateMember && (
+          <section className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-3">
+            <p className="text-xs font-bold text-amber-600 dark:text-amber-400">
+              صلاحيات مالك السيرفر
+            </p>
+
+            <div className="grid grid-cols-2 gap-2">
+              {onToggleServerMute && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={async () => {
+                    setBusyAction(true);
+                    try {
+                      await onToggleServerMute();
+                    } finally {
+                      setBusyAction(false);
+                    }
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
+                    member.serverMuted
+                      ? 'bg-red-600 text-white'
+                      : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] hover:bg-slate-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {member.serverMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                  <span>{member.serverMuted ? 'إلغاء كتم المايك' : 'كتم المايك'}</span>
+                </button>
+              )}
+
+              {onToggleServerDeafen && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={async () => {
+                    setBusyAction(true);
+                    try {
+                      await onToggleServerDeafen();
+                    } finally {
+                      setBusyAction(false);
+                    }
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
+                    member.serverDeafened
+                      ? 'bg-red-600 text-white'
+                      : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] hover:bg-slate-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {member.serverDeafened ? (
+                    <HeadphoneOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>{member.serverDeafened ? 'إلغاء عزل الصوت' : 'عزل الصوت'}</span>
+                </button>
+              )}
+            </div>
+
+            {currentVoiceChannelId && onDisconnectFromVoice && (
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={async () => {
+                  setBusyAction(true);
+                  try {
+                    await onDisconnectFromVoice();
+                    onClose();
+                  } finally {
+                    setBusyAction(false);
+                  }
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 cursor-pointer"
+              >
+                <PhoneOff className="h-3.5 w-3.5" />
+                <span>فصل العضو من القناة الصوتية (بدون طرد من السيرفر)</span>
+              </button>
+            )}
+
+            {currentVoiceChannelId && otherVoiceChannels.length > 0 && onMoveVoiceChannel && (
+              <div className="flex items-center gap-2 pt-1">
+                <select
+                  value={targetMoveChannelId}
+                  onChange={(e) => setTargetMoveChannelId(e.target.value)}
+                  className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  {otherVoiceChannels.map((vc) => (
+                    <option key={vc.id} value={vc.id}>
+                      {vc.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={busyAction || !targetMoveChannelId}
+                  onClick={async () => {
+                    const target = otherVoiceChannels.find((c) => c.id === targetMoveChannelId);
+                    if (!target) return;
+                    setBusyAction(true);
+                    try {
+                      await onMoveVoiceChannel(target.id, target.name);
+                      onClose();
+                    } finally {
+                      setBusyAction(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ArrowRightLeft className="h-3.5 w-3.5" />
+                  <span>نقل للقناة</span>
+                </button>
+              </div>
+            )}
+
+            {onOpenRemoveChoice && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenRemoveChoice();
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-500 cursor-pointer"
+              >
+                <UserMinus className="h-3.5 w-3.5" />
+                <span>طرد / إخراج أو حظر العضو</span>
+              </button>
+            )}
+          </section>
+        )}
+
+        {!isSelf && onBlockUser && (
+          <div className="flex justify-between items-center pt-1">
+            <button
+              type="button"
+              onClick={async () => {
+                await onBlockUser();
+                onClose();
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-500 hover:underline cursor-pointer"
+            >
+              <Ban className="h-3.5 w-3.5" />
+              <span>حظر هذا الشخص</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+            >
+              إغلاق
+            </button>
+          </div>
+        )}
+      </div>
+    </BaseModal>
+  );
+};
+
+/* ---------------- Server Settings Modal (50 IDs, 50 Sounds, Bans) ---------------- */
+export const ServerSettingsModal: React.FC<{
+  server: ChatServer;
+  currentUid: string;
+  isServerOwner: boolean;
+  members: ServerMember[];
+  serverSounds: SoundClip[];
+  bans: ServerBan[];
+  onAddServerSound: (title: string, audioDataUrl: string, durationSec: number) => Promise<void>;
+  onDeleteServerSound: (soundId: string) => Promise<void>;
+  onUnban: (uid: string) => Promise<void>;
+  onSelectMember: (member: ServerMember) => void;
+  onNotify: (msg: string) => void;
+  onClose: () => void;
+}> = ({
+  server,
+  currentUid,
+  isServerOwner,
+  members,
+  serverSounds,
+  bans,
+  onAddServerSound,
+  onDeleteServerSound,
+  onUnban,
+  onSelectMember,
+  onNotify,
+  onClose,
+}) => {
+  const [tab, setTab] = useState<'members' | 'sounds' | 'bans'>('members');
+  const [soundTitle, setSoundTitle] = useState('');
+  const [soundData, setSoundData] = useState<{ audioDataUrl: string; durationSec: number } | null>(null);
+  const [soundError, setSoundError] = useState<string | null>(null);
+  const [uploadingSound, setUploadingSound] = useState(false);
+
+  const handleSelectServerSound = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    setSoundError(null);
+    setSoundData(null);
+    if (!file) return;
+    try {
+      const processed = await processSoundClipFile(file);
+      setSoundData(processed);
+      if (!soundTitle.trim()) {
+        setSoundTitle(file.name.replace(/\.[^.]+$/, '').slice(0, 40));
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ملف غير صالح';
+      setSoundError(msg);
+      onNotify(msg);
+    }
+  };
+
+  return (
+    <BaseModal
+      title={`إعدادات السيرفر · ${server.name}`}
+      maxWidthClass="max-w-2xl"
+      onClose={onClose}
+    >
+      <div className="space-y-4">
+        {/* Capacity Summary */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3">
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              سعة الأعضاء (الآي دي)
+            </p>
+            <p className="text-base font-mono font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">
+              {members.length} / {VALIDATION_LIMITS.MAX_SERVER_MEMBERS}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3">
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              المقاطع الصوتية بالسيرفر (≤ 10ث)
+            </p>
+            <p className="text-base font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+              {serverSounds.length} / {VALIDATION_LIMITS.MAX_SERVER_SOUNDS}
+            </p>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0E14]">
+          <button
+            type="button"
+            onClick={() => setTab('members')}
+            className={`flex-1 rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
+              tab === 'members'
+                ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            الأعضاء والـ IDs ({members.length}/50)
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('sounds')}
+            className={`flex-1 rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
+              tab === 'sounds'
+                ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            الأصوات ({serverSounds.length}/50)
+          </button>
+          {isServerOwner && (
+            <button
+              type="button"
+              onClick={() => setTab('bans')}
+              className={`flex-1 rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
+                tab === 'bans'
+                  ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              المحظورون ({bans.length})
+            </button>
+          )}
+        </div>
+
+        {tab === 'members' && (
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {members.map((m) => (
+              <div
+                key={m.uid}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onSelectMember(m);
+                  }}
+                  className="flex items-center gap-2.5 min-w-0 text-right cursor-pointer"
+                >
+                  <Avatar src={m.photoURL} name={m.displayName} size="sm" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold truncate">{m.displayName}</p>
+                    <p className="text-[11px] font-mono text-slate-500" dir="ltr">
+                      ID: {m.numericId || m.uid}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(m.numericId || m.uid);
+                    onNotify(`تم نسخ آي دي ${m.displayName}`);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <Copy className="h-3 w-3" />
+                  <span>نسخ ID</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'sounds' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!soundData || uploadingSound) return;
+                setUploadingSound(true);
+                try {
+                  await onAddServerSound(
+                    soundTitle.trim() || 'صوت السيرفر',
+                    soundData.audioDataUrl,
+                    soundData.durationSec
+                  );
+                  setSoundTitle('');
+                  setSoundData(null);
+                  setSoundError(null);
+                  onNotify('تمت إضافة الصوت إلى السيرفر');
+                } catch (err) {
+                  onNotify(err instanceof Error ? err.message : 'تعذّر رفع الصوت');
+                } finally {
+                  setUploadingSound(false);
+                }
+              }}
+              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3.5 space-y-3"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  maxLength={VALIDATION_LIMITS.MEDIA_TITLE_MAX_LEN}
+                  value={soundTitle}
+                  onChange={(e) => setSoundTitle(e.target.value)}
+                  placeholder="اسم المقطع الصوتي..."
+                  className="flex-1 min-w-[140px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <label
+                  htmlFor="upload-server-sound-input"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>اختر صوت (≤ 10ث)</span>
+                  <input
+                    id="upload-server-sound-input"
+                    type="file"
+                    accept="audio/*"
+                    onChange={handleSelectServerSound}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {soundError && (
+                <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-500">
+                  {soundError}
+                </p>
+              )}
+
+              {soundData && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => playAudioDataUrl(soundData.audioDataUrl)}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white cursor-pointer"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="text-xs font-semibold">
+                      المدة: {soundData.durationSec.toFixed(1)} ثانية
+                    </span>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={
+                      uploadingSound || serverSounds.length >= VALIDATION_LIMITS.MAX_SERVER_SOUNDS
+                    }
+                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-45 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{uploadingSound ? 'جارٍ الرفع...' : 'رفع للسيرفر'}</span>
+                  </button>
+                </div>
+              )}
+            </form>
+
+            {serverSounds.length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                لا توجد مقاطع صوتية في السيرفر بعد (الحد الأقصى {VALIDATION_LIMITS.MAX_SERVER_SOUNDS} مقطعًا).
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto">
+                {serverSounds.map((clip) => (
+                  <div
+                    key={clip.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => playAudioDataUrl(clip.audioDataUrl)}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white cursor-pointer"
+                      >
+                        <Music className="h-4 w-4" />
+                      </button>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold truncate">{clip.title}</p>
+                        <p className="text-[11px] font-mono text-slate-500">
+                          {clip.durationSec.toFixed(1)}ث · {clip.createdByName || 'عضو'}
+                        </p>
+                      </div>
+                    </div>
+                    {(isServerOwner || clip.createdBy === currentUid) && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteServerSound(clip.id)}
+                        aria-label={`حذف ${clip.title}`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'bans' && isServerOwner && (
+          <div className="space-y-2 max-h-80 overflow-y-auto">
+            {bans.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                لا يوجد أعضاء محظورون حاليًا.
+              </p>
+            ) : (
+              bans.map((ban) => (
+                <div
+                  key={ban.uid}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <ShieldBan className="h-4 w-4 text-red-500 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate">{ban.displayName}</p>
+                      <p className="text-[11px] font-mono text-slate-500 truncate">{ban.uid}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onUnban(ban.uid)}
+                    className="rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] px-3 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                  >
+                    رفع الحظر
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    </BaseModal>
+  );
+};
+
 /* ---------------- Confirm Action Modal ---------------- */
 export const ConfirmActionModal: React.FC<{
   title: string;
@@ -612,15 +1396,16 @@ export const InviteFriendToServerModal: React.FC<{
   );
 };
 
-/* ---------------- Remove Member Choice Modal (Soft Kick vs Permanent Ban) ---------------- */
+/* ---------------- Remove Member Choice Modal (Kick vs Soft Kick vs Permanent Ban) ---------------- */
 export const RemoveMemberChoiceModal: React.FC<{
   member: ServerMember;
   serverName: string;
   onSoftKick: () => Promise<void>;
+  onFullKick: () => Promise<void>;
   onPermanentBan: () => Promise<void>;
   onClose: () => void;
-}> = ({ member, serverName, onSoftKick, onPermanentBan, onClose }) => {
-  const [submitting, setSubmitting] = useState<'kick' | 'ban' | null>(null);
+}> = ({ member, serverName, onSoftKick, onFullKick, onPermanentBan, onClose }) => {
+  const [submitting, setSubmitting] = useState<'soft' | 'full' | 'ban' | null>(null);
 
   return (
     <BaseModal title={`إدارة عضوية ${member.displayName}`} onClose={onClose}>
@@ -634,7 +1419,30 @@ export const RemoveMemberChoiceModal: React.FC<{
             type="button"
             disabled={submitting !== null}
             onClick={async () => {
-              setSubmitting('kick');
+              setSubmitting('full');
+              try {
+                await onFullKick();
+                onClose();
+              } finally {
+                setSubmitting(null);
+              }
+            }}
+            className="w-full text-right rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            <div className="flex items-center gap-2 text-sm font-bold text-indigo-700 dark:text-indigo-300 mb-1">
+              <UserMinus className="h-4 w-4 shrink-0" />
+              <span>{submitting === 'full' ? 'جارٍ الطرد...' : 'طرد من السيرفر (Kick)'}</span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              يُزال العضو من السيرفر ومن قائمته، ويمكنه العودة لاحقًا فقط عبر رابط دعوة جديد.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            disabled={submitting !== null}
+            onClick={async () => {
+              setSubmitting('soft');
               try {
                 await onSoftKick();
                 onClose();
@@ -646,10 +1454,10 @@ export const RemoveMemberChoiceModal: React.FC<{
           >
             <div className="flex items-center gap-2 text-sm font-bold text-amber-700 dark:text-amber-300 mb-1">
               <UserMinus className="h-4 w-4 shrink-0" />
-              <span>{submitting === 'kick' ? 'جارٍ الإخراج...' : 'إخراج عادي من السيرفر'}</span>
+              <span>{submitting === 'soft' ? 'جارٍ الإخراج...' : 'إخراج عادي (مع إبقاء السيرفر)'}</span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              يُزال العضو من السيرفر فورًا، لكن يبقى السيرفر ظاهرًا في قائمته ويستطيع إعادة الدخول بضغطة واحدة بدون رابط دعوة.
+              يُزال العضو من السيرفر، لكن يبقى السيرفر ظاهرًا في قائمته ويستطيع إعادة الدخول بضغطة واحدة.
             </p>
           </button>
 
@@ -745,4 +1553,3 @@ export const BannedMembersModal: React.FC<{
     </BaseModal>
   );
 };
-

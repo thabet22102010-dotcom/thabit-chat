@@ -10,7 +10,10 @@ import {
   Minimize2,
   Monitor,
   MonitorOff,
+  Music,
   PhoneOff,
+  Sliders,
+  SwitchCamera,
   Video,
   VideoOff,
   Volume2,
@@ -18,7 +21,7 @@ import {
 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import type { RemotePeerMedia } from '../hooks/useVoiceChannel';
-import { VALIDATION_LIMITS, type VoiceParticipant } from '../types/chat';
+import { VALIDATION_LIMITS, type SoundClip, type VoiceParticipant } from '../types/chat';
 
 interface StreamVideoProps {
   stream: MediaStream | null;
@@ -60,19 +63,25 @@ interface VoiceStageProps {
   currentUid: string;
   participants: VoiceParticipant[];
   speakingMap: Record<string, boolean>;
+  peerVolumes: Record<string, number>;
   isMuted: boolean;
   isDeafened: boolean;
   serverMuted: boolean;
   serverDeafened: boolean;
   isCameraOn: boolean;
+  cameraFacingMode: 'user' | 'environment';
   isScreenSharing: boolean;
   localCameraStream: MediaStream | null;
   localScreenStream: MediaStream | null;
   remoteMediaMap: Record<string, RemotePeerMedia>;
+  soundClips: SoundClip[];
   onToggleMute: () => void;
   onToggleDeafen: () => void;
   onToggleCamera: () => void;
+  onSwitchCamera: () => void;
   onToggleScreenShare: () => void;
+  onPlaySound: (clip: SoundClip) => void;
+  onSelectParticipant: (uid: string) => void;
   onLeave: () => void;
 }
 
@@ -96,22 +105,29 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
   currentUid,
   participants,
   speakingMap,
+  peerVolumes,
   isMuted,
   isDeafened,
   serverMuted,
   serverDeafened,
   isCameraOn,
+  cameraFacingMode,
   isScreenSharing,
   localCameraStream,
   localScreenStream,
   remoteMediaMap,
+  soundClips,
   onToggleMute,
   onToggleDeafen,
   onToggleCamera,
+  onSwitchCamera,
   onToggleScreenShare,
+  onPlaySound,
+  onSelectParticipant,
   onLeave,
 }) => {
   const [expanded, setExpanded] = useState(true);
+  const [showSoundboard, setShowSoundboard] = useState(false);
   const [spotlightKey, setSpotlightKey] = useState<string | null>(null);
 
   const tiles: MediaTile[] = [];
@@ -159,7 +175,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
       photoURL: p.photoURL,
       kind: showCam ? 'camera' : 'avatar',
       stream: showCam ? camStream : null,
-      mirrored: isLocal && showCam,
+      mirrored: isLocal && showCam && cameraFacingMode === 'user',
       isSpeaking,
       isMuted: pMuted,
       isDeafened: pDeafened,
@@ -174,7 +190,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
   return (
     <section
       aria-label="منصة القناة الصوتية والمرئية"
-      className="border-b border-slate-200 dark:border-white/[0.06] bg-slate-100/95 dark:bg-[#0D1119] shrink-0"
+      className="border-b border-slate-200 dark:border-white/[0.06] bg-slate-100 dark:bg-[#0D1119] shrink-0"
     >
       {/* Top strip */}
       <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -244,6 +260,19 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             </span>
           </button>
 
+          {isCameraOn && (
+            <button
+              type="button"
+              onClick={onSwitchCamera}
+              title={cameraFacingMode === 'user' ? 'تدوير إلى الكاميرا الخلفية' : 'تدوير إلى الكاميرا الأمامية'}
+              aria-label="تبديل الكاميرا الأمامية والخلفية"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/25 transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
+            >
+              <SwitchCamera className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">تبديل الكاميرا</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onToggleScreenShare}
@@ -258,6 +287,20 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             <span className="hidden sm:inline">
               {isScreenSharing ? 'إيقاف المشاركة' : 'مشاركة الشاشة'}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSoundboard((s) => !s)}
+            title="لوحة الأصوات (Soundboard)"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
+              showSoundboard
+                ? 'bg-amber-600 text-white'
+                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+            }`}
+          >
+            <Music className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">الأصوات</span>
           </button>
 
           <button
@@ -281,6 +324,34 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
         </div>
       </div>
 
+      {/* Quick Soundboard Bar */}
+      {showSoundboard && (
+        <div className="px-4 pb-3 border-t border-slate-200 dark:border-white/[0.06] pt-2.5">
+          {soundClips.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              لا توجد مقاطع صوتية محفوظة بعد. يمكنك إضافتها من الإعدادات أو إعدادات السيرفر (بحد أقصى 10 ثوانٍ للمقطع).
+            </p>
+          ) : (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {soundClips.map((clip) => (
+                <button
+                  key={clip.id}
+                  type="button"
+                  onClick={() => onPlaySound(clip)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>{clip.title}</span>
+                  <span className="text-[10px] font-mono opacity-75">
+                    {clip.durationSec.toFixed(1)}s
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Video / Participant Stage */}
       {expanded && (
         <div className="px-4 pb-3">
@@ -303,68 +374,102 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                   <span className="text-xs font-semibold text-white truncate">
                     {activeSpotlight.displayName}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setSpotlightKey(null)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/25 cursor-pointer"
-                  >
-                    <Minimize2 className="h-3.5 w-3.5" />
-                    <span>إلغاء التكبير</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {activeSpotlight.uid !== currentUid && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectParticipant(activeSpotlight.uid)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/25 cursor-pointer"
+                      >
+                        <Sliders className="h-3.5 w-3.5" />
+                        <span>الصوت ({peerVolumes[activeSpotlight.uid] ?? 100}%)</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSpotlightKey(null)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/25 cursor-pointer"
+                    >
+                      <Minimize2 className="h-3.5 w-3.5" />
+                      <span>إلغاء التكبير</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           ) : hasAnyVideo ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto">
-              {tiles.map((tile) => (
-                <div
-                  key={tile.key}
-                  className={`relative rounded-xl overflow-hidden border bg-slate-900 ${
-                    tile.kind === 'screen' ? 'sm:col-span-2 aspect-video max-h-60' : 'aspect-video max-h-48'
-                  } ${
-                    tile.isSpeaking
-                      ? 'border-emerald-400 ring-2 ring-emerald-400/70'
-                      : 'border-slate-300 dark:border-white/10'
-                  }`}
-                >
-                  {tile.stream ? (
-                    <StreamVideo
-                      stream={tile.stream}
-                      mirrored={tile.mirrored}
-                      className={tile.kind === 'screen' ? '!object-contain' : ''}
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#121722]">
-                      <Avatar src={tile.photoURL} name={tile.displayName} size="lg" />
-                    </div>
-                  )}
-
-                  <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-xs font-semibold text-white truncate">
-                        {tile.displayName}
-                      </span>
-                      {(tile.isMuted || tile.isDeafened) && (
-                        <MicOff className="h-3.5 w-3.5 text-red-400 shrink-0" />
-                      )}
-                      {tile.isDeafened && (
-                        <HeadphoneOff className="h-3.5 w-3.5 text-red-400 shrink-0" />
-                      )}
-                    </div>
-
-                    {tile.stream && (
-                      <button
-                        type="button"
-                        onClick={() => setSpotlightKey(tile.key)}
-                        aria-label="تكبير العرض"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-black/50 text-white hover:bg-black/75 cursor-pointer"
-                      >
-                        <Maximize2 className="h-3.5 w-3.5" />
-                      </button>
+              {tiles.map((tile) => {
+                const isLocal = tile.uid === currentUid;
+                const localVol = peerVolumes[tile.uid] ?? 100;
+                return (
+                  <div
+                    key={tile.key}
+                    className={`relative rounded-xl overflow-hidden border bg-slate-900 ${
+                      tile.kind === 'screen' ? 'sm:col-span-2 aspect-video max-h-60' : 'aspect-video max-h-48'
+                    } ${
+                      tile.isSpeaking
+                        ? 'border-emerald-400 ring-2 ring-emerald-400/70'
+                        : 'border-slate-300 dark:border-white/10'
+                    }`}
+                  >
+                    {tile.stream ? (
+                      <StreamVideo
+                        stream={tile.stream}
+                        mirrored={tile.mirrored}
+                        className={tile.kind === 'screen' ? '!object-contain' : ''}
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#121722]">
+                        <Avatar src={tile.photoURL} name={tile.displayName} size="lg" />
+                      </div>
                     )}
+
+                    <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-xs font-semibold text-white truncate">
+                          {tile.displayName}
+                        </span>
+                        {(tile.isMuted || tile.isDeafened) && (
+                          <MicOff className="h-3.5 w-3.5 text-red-400 shrink-0" />
+                        )}
+                        {tile.isDeafened && (
+                          <HeadphoneOff className="h-3.5 w-3.5 text-red-400 shrink-0" />
+                        )}
+                        {!isLocal && localVol !== 100 && (
+                          <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-mono text-indigo-300 shrink-0">
+                            {localVol}%
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!isLocal && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectParticipant(tile.uid)}
+                            title="التحكم في صوت العضو أو خياراته"
+                            aria-label={`خيارات ${tile.displayName}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-black/50 text-white hover:bg-black/75 cursor-pointer"
+                          >
+                            <Sliders className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {tile.stream && (
+                          <button
+                            type="button"
+                            onClick={() => setSpotlightKey(tile.key)}
+                            aria-label="تكبير العرض"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-black/50 text-white hover:bg-black/75 cursor-pointer"
+                          >
+                            <Maximize2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="flex items-center gap-2 flex-wrap">
@@ -373,10 +478,16 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                 const speaking = speakingMap[p.uid] ?? p.isSpeaking;
                 const pMuted = isLocal ? isMuted : p.isMuted;
                 const pDeafened = isLocal ? isDeafened : p.isDeafened;
+                const localVol = peerVolumes[p.uid] ?? 100;
                 return (
-                  <div
+                  <button
                     key={p.uid}
+                    type="button"
+                    onClick={() => !isLocal && onSelectParticipant(p.uid)}
+                    title={isLocal ? p.displayName : `اضغط للتحكم بصوت ${p.displayName} (${localVol}%)`}
                     className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition-all ${
+                      isLocal ? 'cursor-default' : 'cursor-pointer hover:border-indigo-400/50'
+                    } ${
                       speaking
                         ? 'ring-2 ring-emerald-400 bg-emerald-500/15 text-slate-900 dark:text-white font-semibold'
                         : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-300'
@@ -391,6 +502,11 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                       }`}
                     />
                     <span className="max-w-[110px] truncate">{p.displayName}</span>
+                    {!isLocal && localVol !== 100 && (
+                      <span className="font-mono text-[10px] text-indigo-500 dark:text-indigo-300">
+                        {localVol}%
+                      </span>
+                    )}
                     {(pMuted || pDeafened) && (
                       <MicOff className="h-3.5 w-3.5 text-red-400 shrink-0" aria-label="المايك مكتوم" />
                     )}
@@ -400,7 +516,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                         aria-label="معزول الصوت"
                       />
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>

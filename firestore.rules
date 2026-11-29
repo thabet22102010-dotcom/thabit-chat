@@ -32,6 +32,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidNumericId(nid) {
+      return nid is string && nid.size() == 10 && nid.matches('^[0-9]{10}$');
+    }
+
     function isValidPairId(id) {
       return id is string && id.size() >= 3 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -77,13 +81,85 @@ service cloud.firestore {
     // --- Entity Validation Blueprints ---
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'numericId', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
         isValidId(data.uid) &&
         data.uid == request.auth.uid &&
+        (!data.keys().hasAny(['numericId']) || isValidNumericId(data.numericId)) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
-        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.photoURL is string && data.photoURL.size() <= 250000 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidNumericIdIndex(data) {
+      return data.keys().hasAll(['numericId', 'uid', 'updatedAt']) &&
+        data.keys().hasOnly(['numericId', 'uid', 'updatedAt']) &&
+        isValidNumericId(data.numericId) &&
+        isValidId(data.uid) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+          'customAppName',
+          'backgroundPreset',
+          'customBackgroundImage',
+          'backgroundOverlayOpacity',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customAppName',
+          'backgroundPreset',
+          'customBackgroundImage',
+          'backgroundOverlayOpacity',
+          'updatedAt'
+        ]) &&
+        data.customAppName is string &&
+        data.customAppName == 'THABET - ثابت' &&
+        data.backgroundPreset is string && data.backgroundPreset.size() >= 1 && data.backgroundPreset.size() <= 40 &&
+        data.customBackgroundImage is string && data.customBackgroundImage.size() <= 350000 &&
+        data.backgroundOverlayOpacity is number && data.backgroundOverlayOpacity >= 0 && data.backgroundOverlayOpacity <= 90 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserBlock(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'category', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'numericId', 'displayName', 'photoURL', 'category', 'createdAt']) &&
+        isValidId(data.uid) &&
+        (!data.keys().hasAny(['numericId']) || (data.numericId is string && data.numericId.size() <= 10)) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.photoURL is string && data.photoURL.size() <= 250000 &&
+        (data.category == 'user' || data.category == 'friend') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMemberVolume(data) {
+      return data.keys().hasAll(['targetUid', 'volume', 'updatedAt']) &&
+        data.keys().hasOnly(['targetUid', 'volume', 'updatedAt']) &&
+        isValidId(data.targetUid) &&
+        data.volume is number && data.volume >= 0 && data.volume <= 200 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserMeme(data) {
+      return data.keys().hasAll(['id', 'title', 'imageDataUrl', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'title', 'imageDataUrl', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.imageDataUrl is string && data.imageDataUrl.size() >= 1 && data.imageDataUrl.size() <= 450000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSoundClip(data) {
+      return data.keys().hasAll(['id', 'title', 'audioDataUrl', 'durationSec', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'title', 'audioDataUrl', 'durationSec', 'createdBy', 'createdByName', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.audioDataUrl is string && data.audioDataUrl.size() >= 1 && data.audioDataUrl.size() <= 650000 &&
+        data.durationSec is number && data.durationSec > 0 && data.durationSec <= 10.1 &&
+        isValidId(data.createdBy) &&
+        (!data.keys().hasAny(['createdByName']) || (data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80)) &&
+        data.createdAt is timestamp;
     }
 
     function isValidUserMembership(data) {
@@ -100,10 +176,11 @@ service cloud.firestore {
 
     function isValidUserFriend(data) {
       return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'dmId', 'createdAt']) &&
-        data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'dmId', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'numericId', 'displayName', 'photoURL', 'dmId', 'createdAt']) &&
         isValidId(data.uid) &&
+        (!data.keys().hasAny(['numericId']) || (data.numericId is string && data.numericId.size() <= 10)) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
-        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.photoURL is string && data.photoURL.size() <= 250000 &&
         isValidPairId(data.dmId) &&
         data.createdAt is timestamp;
     }
@@ -114,10 +191,10 @@ service cloud.firestore {
         isValidPairId(data.id) &&
         isValidId(data.fromUid) &&
         data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
-        data.fromPhotoURL is string && data.fromPhotoURL.size() <= 500 &&
+        data.fromPhotoURL is string && data.fromPhotoURL.size() <= 250000 &&
         isValidId(data.toUid) &&
         data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 80 &&
-        data.toPhotoURL is string && data.toPhotoURL.size() <= 500 &&
+        data.toPhotoURL is string && data.toPhotoURL.size() <= 250000 &&
         data.status == 'pending' &&
         data.createdAt is timestamp;
     }
@@ -141,13 +218,19 @@ service cloud.firestore {
 
     function isValidDirectMessage(data) {
       return data.keys().hasAll(['id', 'dmId', 'senderId', 'senderName', 'senderPhotoURL', 'text', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'dmId', 'senderId', 'senderName', 'senderPhotoURL', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'dmId', 'senderId', 'senderName', 'senderPhotoURL', 'text', 'memeUrl', 'memeTitle', 'soundUrl', 'soundTitle', 'soundDuration', 'createdAt']) &&
         isValidId(data.id) &&
         isValidPairId(data.dmId) &&
         isValidId(data.senderId) &&
         data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
-        data.senderPhotoURL is string && data.senderPhotoURL.size() <= 500 &&
-        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.senderPhotoURL is string && data.senderPhotoURL.size() <= 250000 &&
+        data.text is string && data.text.size() <= 2000 &&
+        (data.text.size() >= 1 || data.keys().hasAny(['memeUrl', 'soundUrl'])) &&
+        (!data.keys().hasAny(['memeUrl']) || (data.memeUrl is string && data.memeUrl.size() <= 450000)) &&
+        (!data.keys().hasAny(['memeTitle']) || (data.memeTitle is string && data.memeTitle.size() <= 80)) &&
+        (!data.keys().hasAny(['soundUrl']) || (data.soundUrl is string && data.soundUrl.size() <= 650000)) &&
+        (!data.keys().hasAny(['soundTitle']) || (data.soundTitle is string && data.soundTitle.size() <= 80)) &&
+        (!data.keys().hasAny(['soundDuration']) || (data.soundDuration is number && data.soundDuration > 0 && data.soundDuration <= 10.1)) &&
         data.createdAt is timestamp;
     }
 
@@ -161,7 +244,7 @@ service cloud.firestore {
         data.body is string && data.body.size() >= 1 && data.body.size() <= 240 &&
         isValidId(data.fromUid) &&
         data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
-        data.fromPhotoURL is string && data.fromPhotoURL.size() <= 500 &&
+        data.fromPhotoURL is string && data.fromPhotoURL.size() <= 250000 &&
         (!data.keys().hasAny(['serverId']) || isValidId(data.serverId)) &&
         (!data.keys().hasAny(['serverName']) || (data.serverName is string && data.serverName.size() >= 1 && data.serverName.size() <= 60)) &&
         (!data.keys().hasAny(['serverIconColor']) || isValidHexColor(data.serverIconColor)) &&
@@ -218,12 +301,14 @@ service cloud.firestore {
 
     function isValidServer(data) {
       return data.keys().hasAll(['id', 'name', 'iconColor', 'ownerId', 'defaultInviteCode', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'name', 'iconColor', 'ownerId', 'defaultInviteCode', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'iconColor', 'ownerId', 'defaultInviteCode', 'maxMembers', 'maxSounds', 'createdAt']) &&
         isValidId(data.id) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
         isValidHexColor(data.iconColor) &&
         isValidId(data.ownerId) &&
         isValidInviteCode(data.defaultInviteCode) &&
+        (!data.keys().hasAny(['maxMembers']) || (data.maxMembers is number && data.maxMembers >= 1 && data.maxMembers <= 50)) &&
+        (!data.keys().hasAny(['maxSounds']) || (data.maxSounds is number && data.maxSounds >= 1 && data.maxSounds <= 50)) &&
         data.createdAt is timestamp;
     }
 
@@ -238,14 +323,31 @@ service cloud.firestore {
 
     function isValidServerMember(data) {
       return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'role', 'joinedAt']) &&
-        data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'inviteCode', 'serverMuted', 'serverDeafened', 'joinedAt']) &&
+        data.keys().hasOnly([
+          'uid',
+          'numericId',
+          'displayName',
+          'photoURL',
+          'role',
+          'inviteCode',
+          'serverMuted',
+          'serverDeafened',
+          'pendingVoiceMoveChannelId',
+          'pendingVoiceMoveChannelName',
+          'pendingVoiceMoveNonce',
+          'joinedAt'
+        ]) &&
         isValidId(data.uid) &&
+        (!data.keys().hasAny(['numericId']) || isValidNumericId(data.numericId)) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
-        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.photoURL is string && data.photoURL.size() <= 250000 &&
         (data.role == 'owner' || data.role == 'member') &&
         (!data.keys().hasAny(['inviteCode']) || isValidInviteCode(data.inviteCode)) &&
         (!data.keys().hasAny(['serverMuted']) || data.serverMuted is bool) &&
         (!data.keys().hasAny(['serverDeafened']) || data.serverDeafened is bool) &&
+        (!data.keys().hasAny(['pendingVoiceMoveChannelId']) || (data.pendingVoiceMoveChannelId is string && data.pendingVoiceMoveChannelId.size() <= 128)) &&
+        (!data.keys().hasAny(['pendingVoiceMoveChannelName']) || (data.pendingVoiceMoveChannelName is string && data.pendingVoiceMoveChannelName.size() <= 50)) &&
+        (!data.keys().hasAny(['pendingVoiceMoveNonce']) || (data.pendingVoiceMoveNonce is string && data.pendingVoiceMoveNonce.size() <= 64)) &&
         data.joinedAt is timestamp;
     }
 
@@ -296,7 +398,7 @@ service cloud.firestore {
         ]) &&
         isValidId(data.uid) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
-        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.photoURL is string && data.photoURL.size() <= 250000 &&
         data.isMuted is bool &&
         data.isDeafened is bool &&
         data.isSpeaking is bool &&
@@ -341,15 +443,98 @@ service cloud.firestore {
 
     function isValidMessage(data) {
       return data.keys().hasAll(['id', 'serverId', 'channelId', 'senderId', 'senderName', 'senderPhotoURL', 'text', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'serverId', 'channelId', 'senderId', 'senderName', 'senderPhotoURL', 'text', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id',
+          'serverId',
+          'channelId',
+          'senderId',
+          'senderName',
+          'senderPhotoURL',
+          'text',
+          'memeUrl',
+          'memeTitle',
+          'soundUrl',
+          'soundTitle',
+          'soundDuration',
+          'isBot',
+          'mediaLinkUrl',
+          'mediaLinkTitle',
+          'createdAt'
+        ]) &&
         isValidId(data.id) &&
         isValidId(data.serverId) &&
         isValidId(data.channelId) &&
         isValidId(data.senderId) &&
         data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
-        data.senderPhotoURL is string && data.senderPhotoURL.size() <= 500 &&
-        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.senderPhotoURL is string && data.senderPhotoURL.size() <= 250000 &&
+        data.text is string && data.text.size() <= 2000 &&
+        (data.text.size() >= 1 || data.keys().hasAny(['memeUrl', 'soundUrl', 'mediaLinkUrl'])) &&
+        (!data.keys().hasAny(['memeUrl']) || (data.memeUrl is string && data.memeUrl.size() <= 450000)) &&
+        (!data.keys().hasAny(['memeTitle']) || (data.memeTitle is string && data.memeTitle.size() <= 80)) &&
+        (!data.keys().hasAny(['soundUrl']) || (data.soundUrl is string && data.soundUrl.size() <= 650000)) &&
+        (!data.keys().hasAny(['soundTitle']) || (data.soundTitle is string && data.soundTitle.size() <= 80)) &&
+        (!data.keys().hasAny(['soundDuration']) || (data.soundDuration is number && data.soundDuration > 0 && data.soundDuration <= 10.1)) &&
+        (!data.keys().hasAny(['isBot']) || data.isBot is bool) &&
+        (!data.keys().hasAny(['mediaLinkUrl']) || (data.mediaLinkUrl is string && data.mediaLinkUrl.size() >= 8 && data.mediaLinkUrl.size() <= 1000 && data.mediaLinkUrl.matches('^https?://.*'))) &&
+        (!data.keys().hasAny(['mediaLinkTitle']) || (data.mediaLinkTitle is string && data.mediaLinkTitle.size() <= 120)) &&
         data.createdAt is timestamp;
+    }
+
+    function isValidMusicQueueItem(item) {
+      return item is map &&
+        item.keys().hasAll(['id', 'url', 'title', 'sourceType', 'requestedBy', 'requestedByName']) &&
+        item.keys().hasOnly(['id', 'url', 'title', 'sourceType', 'youtubeVideoId', 'requestedBy', 'requestedByName']) &&
+        isValidId(item.id) &&
+        item.url is string && item.url.size() >= 8 && item.url.size() <= 1000 && item.url.matches('^https?://.*') &&
+        item.title is string && item.title.size() >= 1 && item.title.size() <= 120 &&
+        (item.sourceType == 'youtube' || item.sourceType == 'audio' || item.sourceType == 'video' || item.sourceType == 'link') &&
+        (!item.keys().hasAny(['youtubeVideoId']) || (item.youtubeVideoId is string && item.youtubeVideoId.size() <= 32)) &&
+        isValidId(item.requestedBy) &&
+        item.requestedByName is string && item.requestedByName.size() >= 1 && item.requestedByName.size() <= 80;
+    }
+
+    function isValidServerMusicState(data) {
+      return data.keys().hasAll([
+          'id',
+          'serverId',
+          'trackUrl',
+          'trackTitle',
+          'sourceType',
+          'isPlaying',
+          'requestedBy',
+          'requestedByName',
+          'queue',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'serverId',
+          'trackUrl',
+          'trackTitle',
+          'sourceType',
+          'youtubeVideoId',
+          'isPlaying',
+          'requestedBy',
+          'requestedByName',
+          'queue',
+          'updatedAt'
+        ]) &&
+        data.id == 'state' &&
+        isValidId(data.serverId) &&
+        (data.sourceType == 'youtube' || data.sourceType == 'audio' || data.sourceType == 'video' || data.sourceType == 'link' || data.sourceType == 'none') &&
+        data.trackUrl is string &&
+        (
+          (data.sourceType == 'none' && data.trackUrl == '') ||
+          (data.trackUrl.size() >= 8 && data.trackUrl.size() <= 1000 && data.trackUrl.matches('^https?://.*'))
+        ) &&
+        data.trackTitle is string && data.trackTitle.size() <= 120 &&
+        (!data.keys().hasAny(['youtubeVideoId']) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 32)) &&
+        data.isPlaying is bool &&
+        isValidId(data.requestedBy) &&
+        data.requestedByName is string && data.requestedByName.size() >= 1 && data.requestedByName.size() <= 80 &&
+        data.queue is list && data.queue.size() <= 20 &&
+        (data.queue.size() == 0 || isValidMusicQueueItem(data.queue[0])) &&
+        data.updatedAt is timestamp;
     }
 
     function isValidInvite(data) {
@@ -366,21 +551,54 @@ service cloud.firestore {
 
     // --- Collection Rules ---
 
+    match /numericIds/{numericId} {
+      allow get: if isSignedIn() && isValidNumericId(numericId);
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidNumericId(numericId) &&
+        isValidNumericIdIndex(incoming()) &&
+        incoming().numericId == numericId &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
     match /users/{userId} {
-      // Public display profile only (no PII stored); exact-ID lookup permitted for signed-in users adding friends
+      // Public display profile only (no PII stored); exact-ID lookup permitted for signed-in users
       allow get: if isSignedIn() && isValidId(userId);
       allow list: if false;
       allow create: if isVerifiedUser() && isValidId(userId) && isOwner(userId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == userId &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        (
+          !incoming().keys().hasAny(['numericId']) ||
+          (
+            existsAfter(/databases/$(database)/documents/numericIds/$(incoming().numericId)) &&
+            getAfter(/databases/$(database)/documents/numericIds/$(incoming().numericId)).data.uid == userId
+          )
+        );
       allow update: if isVerifiedUser() && isValidId(userId) && isOwner(userId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+        (
+          (
+            existing().keys().hasAny(['numericId']) &&
+            incoming().keys().hasAny(['numericId']) &&
+            incoming().numericId == existing().numericId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          ) ||
+          (
+            !existing().keys().hasAny(['numericId']) &&
+            incoming().keys().hasAny(['numericId']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'numericId', 'updatedAt']) &&
+            existsAfter(/databases/$(database)/documents/numericIds/$(incoming().numericId)) &&
+            getAfter(/databases/$(database)/documents/numericIds/$(incoming().numericId)).data.uid == userId
+          )
+        );
       allow delete: if false;
 
       match /memberships/{serverId} {
@@ -404,12 +622,9 @@ service cloud.firestore {
           incoming().role == existing().role &&
           incoming().joinedAt == existing().joinedAt &&
           (
-            // Server owner marks membership kicked/un-kicked or updates server info
             (isServerOwner(serverId) && incoming().diff(existing()).affectedKeys().hasOnly(['kicked', 'serverName', 'serverIconColor'])) ||
-            // User updates server display info without changing kicked flag
             (isOwner(userId) &&
               incoming().diff(existing()).affectedKeys().hasOnly(['serverName', 'serverIconColor'])) ||
-            // Soft-kicked user rejoins atomically without invite (not banned)
             (isOwner(userId) &&
               existing().keys().hasAny(['kicked']) && existing().kicked == true &&
               incoming().keys().hasAny(['kicked']) && incoming().kicked == false &&
@@ -441,6 +656,57 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(friendId) &&
           (isOwner(userId) || isOwner(friendId));
+      }
+
+      match /blocks/{blockedUid} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(blockedUid) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(blockedUid) &&
+          isOwner(userId) &&
+          blockedUid != userId &&
+          isValidUserBlock(incoming()) &&
+          incoming().uid == blockedUid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(blockedUid) && isOwner(userId);
+      }
+
+      match /memberVolumes/{targetUid} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(targetUid) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(targetUid) && isOwner(userId) &&
+          isValidMemberVolume(incoming()) &&
+          incoming().targetUid == targetUid &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(userId) && isValidId(targetUid) && isOwner(userId) &&
+          isValidMemberVolume(incoming()) &&
+          incoming().targetUid == existing().targetUid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['volume', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(targetUid) && isOwner(userId);
+      }
+
+      match /memes/{memeId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(memeId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(memeId) && isOwner(userId) &&
+          isValidUserMeme(incoming()) &&
+          incoming().id == memeId &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(memeId) && isOwner(userId);
+      }
+
+      match /sounds/{soundId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(soundId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(soundId) && isOwner(userId) &&
+          isValidSoundClip(incoming()) &&
+          incoming().id == soundId &&
+          incoming().createdBy == userId &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(soundId) && isOwner(userId);
       }
 
       match /notifications/{notifId} {
@@ -483,14 +749,21 @@ service cloud.firestore {
       }
 
       match /settings/{settingId} {
-        allow get: if isSignedIn() && isValidId(userId) && settingId == 'notifications' && isOwner(userId);
+        allow get: if isSignedIn() && isValidId(userId) &&
+          (settingId == 'notifications' || settingId == 'app') && isOwner(userId);
         allow list: if false;
-        allow create: if isVerifiedUser() && isValidId(userId) && settingId == 'notifications' && isOwner(userId) &&
-          isValidNotificationSettings(incoming()) &&
-          incoming().updatedAt == request.time;
-        allow update: if isVerifiedUser() && isValidId(userId) && settingId == 'notifications' && isOwner(userId) &&
-          isValidNotificationSettings(incoming()) &&
-          incoming().updatedAt == request.time;
+        allow create: if isVerifiedUser() && isValidId(userId) && isOwner(userId) &&
+          incoming().updatedAt == request.time &&
+          (
+            (settingId == 'notifications' && isValidNotificationSettings(incoming())) ||
+            (settingId == 'app' && isValidAppSettings(incoming()))
+          );
+        allow update: if isVerifiedUser() && isValidId(userId) && isOwner(userId) &&
+          incoming().updatedAt == request.time &&
+          (
+            (settingId == 'notifications' && isValidNotificationSettings(incoming())) ||
+            (settingId == 'app' && isValidAppSettings(incoming()))
+          );
         allow delete: if false;
       }
 
@@ -593,7 +866,7 @@ service cloud.firestore {
         incoming().id == existing().id &&
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'iconColor', 'defaultInviteCode']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'iconColor', 'defaultInviteCode', 'maxMembers', 'maxSounds']);
       allow delete: if isVerifiedUser() && isValidId(serverId) && isServerOwner(serverId);
 
       match /bans/{bannedUid} {
@@ -609,6 +882,41 @@ service cloud.firestore {
           incoming().createdAt == request.time;
         allow update: if false;
         allow delete: if isVerifiedUser() && isValidId(serverId) && isValidId(bannedUid) && isServerOwner(serverId);
+      }
+
+      match /sounds/{soundId} {
+        allow get: if isSignedIn() && isValidId(serverId) && isValidId(soundId) && isServerMember(serverId);
+        allow list: if isSignedIn() && isValidId(serverId) && isServerMember(serverId);
+        allow create: if isVerifiedUser() && isValidId(serverId) && isValidId(soundId) &&
+          isServerMember(serverId) &&
+          isValidSoundClip(incoming()) &&
+          incoming().id == soundId &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(serverId) && isValidId(soundId) &&
+          isServerMember(serverId) &&
+          (isServerOwner(serverId) || existing().createdBy == request.auth.uid);
+      }
+
+      match /music/{docId} {
+        allow get: if isSignedIn() && isValidId(serverId) && docId == 'state' && isServerMember(serverId);
+        allow list: if false;
+        allow create: if isVerifiedUser() && isValidId(serverId) && docId == 'state' &&
+          isServerMember(serverId) &&
+          isValidServerMusicState(incoming()) &&
+          incoming().id == 'state' &&
+          incoming().serverId == serverId &&
+          incoming().requestedBy == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(serverId) && docId == 'state' &&
+          isServerMember(serverId) &&
+          isValidServerMusicState(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().serverId == existing().serverId &&
+          incoming().requestedBy == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow delete: if isVerifiedUser() && isValidId(serverId) && docId == 'state' && isServerOwner(serverId);
       }
 
       match /members/{memberId} {
@@ -646,16 +954,34 @@ service cloud.firestore {
           incoming().uid == existing().uid &&
           incoming().role == existing().role &&
           incoming().joinedAt == existing().joinedAt &&
+          (!existing().keys().hasAny(['numericId']) || (incoming().keys().hasAny(['numericId']) && incoming().numericId == existing().numericId)) &&
           (
-            // Tier 1: Server owner moderates mic mute or audio deafen on non-owner members
+            // Tier 1: Server owner moderates mic/audio or issues voice channel move directive (IDs are immutable)
             (isServerOwner(serverId) &&
-              memberId != request.auth.uid &&
-              existing().role == 'member' &&
-              incoming().diff(existing()).affectedKeys().hasOnly(['serverMuted', 'serverDeafened'])) ||
-            // Tier 2: Member updates their own display info
+              (
+                (memberId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL'])) ||
+                (memberId != request.auth.uid &&
+                  existing().role == 'member' &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'serverMuted',
+                    'serverDeafened',
+                    'pendingVoiceMoveChannelId',
+                    'pendingVoiceMoveChannelName',
+                    'pendingVoiceMoveNonce'
+                  ]))
+              )) ||
+            // Tier 2: Member updates own display info or clears completed voice move directive (IDs are immutable)
             (memberId == request.auth.uid &&
               isServerMember(serverId) &&
-              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL']))
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName',
+                'photoURL',
+                'pendingVoiceMoveChannelId',
+                'pendingVoiceMoveChannelName',
+                'pendingVoiceMoveNonce'
+              ]) &&
+              (!incoming().diff(existing()).affectedKeys().hasAny(['pendingVoiceMoveChannelId']) || incoming().pendingVoiceMoveChannelId == '') &&
+              (!incoming().diff(existing()).affectedKeys().hasAny(['pendingVoiceMoveNonce']) || incoming().pendingVoiceMoveNonce == ''))
           );
         allow delete: if isVerifiedUser() && isValidId(serverId) && isValidId(memberId) &&
           (
@@ -729,7 +1055,6 @@ service cloud.firestore {
             incoming().uid == existing().uid &&
             incoming().joinedAt == existing().joinedAt &&
             (
-              // Tier 1: Server owner moderates mute/deafen on a member inside voice
               (isServerOwner(serverId) &&
                 participantId != request.auth.uid &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
@@ -739,7 +1064,6 @@ service cloud.firestore {
                   'isDeafened',
                   'isSpeaking'
                 ])) ||
-              // Tier 2: Participant updates own voice/video/screen state
               (participantId == request.auth.uid &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'isMuted',

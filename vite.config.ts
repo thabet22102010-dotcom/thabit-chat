@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'مجلس — دردشة السيرفرات العربية',
-          short_name: 'مجلس',
-          description: 'تطبيق دردشة عربي فوري يشبه ديسكورد مع سيرفرات وقنوات نصية.',
+          name: 'THABET - ثابت',
+          short_name: 'THABET - ثابت',
+          description: 'THABET - ثابت — تطبيق دردشة ومجتمعات عربي فوري مع سيرفرات، قنوات صوتية، وبوت موسيقى.',
           theme_color: '#0F141E',
           background_color: '#0B0E14',
           display: 'standalone',

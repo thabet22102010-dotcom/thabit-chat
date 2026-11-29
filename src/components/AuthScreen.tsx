@@ -1,5 +1,6 @@
 import React from 'react';
 import { Hash, Lock, MessageSquare, Moon, Sun, UserPlus } from 'lucide-react';
+import { FIXED_APP_NAME } from '../types/chat';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface AuthScreenProps {
@@ -25,11 +26,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         <div className="flex items-center gap-3 shrink-0">
           <img
             src="/icon.svg"
-            alt="شعار مجلس"
+            alt={`شعار ${FIXED_APP_NAME}`}
             className="h-9 w-9 rounded-xl shrink-0"
           />
           <span className="font-display text-xl font-bold tracking-tight whitespace-nowrap">
-            مجلس
+            {FIXED_APP_NAME}
           </span>
         </div>
 

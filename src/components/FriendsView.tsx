@@ -1,48 +1,62 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Ban,
   BellOff,
   BellRing,
   Check,
   Copy,
+  Link2,
   MessageSquare,
+  Music,
   SendHorizontal,
+  Sparkles,
   Trash2,
   UserCheck,
   UserMinus,
   UserPlus,
   Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
+import { buildProfileLink } from '../lib/chatService';
+import { playAudioDataUrl } from '../lib/mediaUtils';
 import {
   VALIDATION_LIMITS,
   type DirectMessage,
   type DirectMessageThread,
   type FriendRequest,
   type ReadState,
+  type SoundClip,
   type UserFriend,
+  type UserMeme,
 } from '../types/chat';
 
 interface FriendsSidebarProps {
   currentUid: string;
+  numericId?: string;
   friends: UserFriend[];
+  blockedUids: Set<string>;
   incomingRequests: FriendRequest[];
   outgoingRequests: FriendRequest[];
   dmThreads: Record<string, DirectMessageThread>;
   readStates: Record<string, ReadState>;
   selectedFriendUid: string | null;
   onSelectFriend: (friend: UserFriend) => void;
-  onSendRequest: (targetUid: string) => Promise<void>;
+  onSendRequest: (targetInput: string) => Promise<void>;
   onAcceptRequest: (req: FriendRequest) => Promise<void>;
   onDeclineOrCancelRequest: (requestId: string) => Promise<void>;
   onInviteFriend: (friend: UserFriend) => void;
+  onBlockFriend: (friend: UserFriend) => void;
   onRemoveFriend: (friend: UserFriend) => void;
   onNotifyToast: (msg: string) => void;
 }
 
 export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
   currentUid,
+  numericId,
   friends,
+  blockedUids,
   incomingRequests,
   outgoingRequests,
   dmThreads,
@@ -53,6 +67,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
   onAcceptRequest,
   onDeclineOrCancelRequest,
   onInviteFriend,
+  onBlockFriend,
   onRemoveFriend,
   onNotifyToast,
 }) => {
@@ -60,13 +75,28 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
   const [friendIdInput, setFriendIdInput] = useState('');
   const [sendingReq, setSendingReq] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const displayNumericId = numericId || currentUid;
+  const profileLink = buildProfileLink(displayNumericId);
 
   const handleCopyId = async () => {
     try {
-      await navigator.clipboard.writeText(currentUid);
+      await navigator.clipboard.writeText(displayNumericId);
       setCopiedId(true);
-      onNotifyToast('تم نسخ معرّفك الفريد (ID)');
+      onNotifyToast('تم نسخ الآي دي الرقمي (10 أرقام)');
       setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(profileLink);
+      setCopiedLink(true);
+      onNotifyToast('تم نسخ رابط الملف الشخصي');
+      setTimeout(() => setCopiedLink(false), 2000);
     } catch {
       // Ignore clipboard failure
     }
@@ -88,8 +118,10 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
     }
   };
 
+  const visibleIncoming = incomingRequests.filter((r) => !blockedUids.has(r.fromUid));
+
   return (
-    <div className="flex-1 flex flex-col min-h-0">
+    <div className="flex-1 flex flex-col min-h-0 bg-slate-100 dark:bg-[#11151E]">
       <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-white/[0.06] shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Users className="h-4 w-4 text-indigo-500 shrink-0" />
@@ -99,38 +131,47 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
         </div>
       </div>
 
-      {/* My Unique ID Card */}
+      {/* Dual Identity Box: 10-digit ID + Profile Link */}
       <div className="p-3 border-b border-slate-200 dark:border-white/[0.06] space-y-2.5 shrink-0">
         <div>
           <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-            معرّفك الفريد (ID) للمشاركة
+            آي دي حسابك (10 أرقام)
           </span>
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0E14] px-2.5 py-1.5">
             <code
               dir="ltr"
-              className="flex-1 text-[11px] font-mono text-slate-700 dark:text-slate-300 truncate select-all"
+              className="flex-1 text-xs font-mono font-bold tracking-wider text-slate-800 dark:text-slate-200 truncate select-all"
             >
-              {currentUid}
+              {displayNumericId}
             </code>
             <button
               type="button"
               onClick={handleCopyId}
-              title="نسخ المعرّف"
-              aria-label="نسخ المعرّف"
+              title="نسخ الآي دي الرقمي"
+              aria-label="نسخ الآي دي الرقمي"
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors cursor-pointer"
             >
               {copiedId ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              title="نسخ رابط الملف الشخصي"
+              aria-label="نسخ رابط الملف الشخصي"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+            </button>
           </div>
         </div>
 
-        {/* Add Friend by ID */}
+        {/* Add Friend by 10-digit ID or Profile Link */}
         <form onSubmit={handleSubmitRequest} className="space-y-1.5">
           <label
             htmlFor="add-friend-id-input"
             className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
           >
-            إضافة صديق بالآي دي
+            إضافة صديق (بالآي دي أو رابط الملف)
           </label>
           <div className="flex items-center gap-1.5">
             <input
@@ -139,7 +180,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
               dir="ltr"
               value={friendIdInput}
               onChange={(e) => setFriendIdInput(e.target.value)}
-              placeholder="ألصق آي دي الصديق..."
+              placeholder="1234567890..."
               className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0E14] px-2.5 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
             <button
@@ -157,7 +198,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
 
       {/* Tabs: Friends / Requests */}
       <div className="px-2.5 pt-2.5 shrink-0">
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#0B0E14]">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200 dark:bg-[#0B0E14]">
           <button
             type="button"
             onClick={() => setTab('friends')}
@@ -179,9 +220,9 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
             }`}
           >
             <span>الطلبات</span>
-            {incomingRequests.length > 0 && (
+            {visibleIncoming.length > 0 && (
               <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white tabular-nums">
-                {incomingRequests.length}
+                {visibleIncoming.length}
               </span>
             )}
           </button>
@@ -193,15 +234,18 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
         {tab === 'friends' ? (
           friends.length === 0 ? (
             <div className="py-8 px-3 text-center text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              لا يوجد أصدقاء بعد. انسخ معرّفك وشاركه مع أصدقائك أو أضف صديقًا عبر الآي دي بالأعلى.
+              لا يوجد أصدقاء بعد. انسخ آي دي حسابك المكوّن من 10 أرقام وشاركه مع أصدقائك أو أضف صديقًا بالأعلى.
             </div>
           ) : (
             friends.map((friend) => {
+              const isBlocked = blockedUids.has(friend.uid);
               const thread = dmThreads[friend.dmId];
               const totalCount = thread?.messageCount || 0;
               const readCount = readStates[friend.dmId]?.lastReadCount ?? 0;
               const unreadCount =
-                selectedFriendUid === friend.uid ? 0 : Math.max(0, totalCount - readCount);
+                selectedFriendUid === friend.uid || isBlocked
+                  ? 0
+                  : Math.max(0, totalCount - readCount);
               const isSelected = selectedFriendUid === friend.uid;
 
               return (
@@ -210,7 +254,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                   className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 transition-colors ${
                     isSelected
                       ? 'bg-indigo-600/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-white'
-                      : 'hover:bg-slate-200/60 dark:hover:bg-white/[0.04] text-slate-700 dark:text-slate-200'
+                      : 'hover:bg-slate-200/70 dark:hover:bg-white/[0.05] text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   <button
@@ -220,7 +264,14 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                   >
                     <Avatar src={friend.photoURL} name={friend.displayName} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold truncate">{friend.displayName}</p>
+                      <p className="text-xs font-bold truncate flex items-center gap-1">
+                        <span className="truncate">{friend.displayName}</span>
+                        {isBlocked && (
+                          <span className="text-[10px] font-semibold text-amber-500 shrink-0">
+                            (محظور)
+                          </span>
+                        )}
+                      </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                         {thread?.lastMessageText || 'محادثة خاصة'}
                       </p>
@@ -245,6 +296,15 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                     </button>
                     <button
                       type="button"
+                      onClick={() => onBlockFriend(friend)}
+                      title="حظر الصديق"
+                      aria-label={`حظر ${friend.displayName}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-amber-500/15 hover:text-amber-500 cursor-pointer"
+                    >
+                      <Ban className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onRemoveFriend(friend)}
                       title="إزالة الصديق"
                       aria-label={`إزالة ${friend.displayName}`}
@@ -261,15 +321,15 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
           <div className="space-y-4">
             <div>
               <p className="px-1.5 pb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                الطلبات الواردة ({incomingRequests.length})
+                الطلبات الواردة ({visibleIncoming.length})
               </p>
-              {incomingRequests.length === 0 ? (
+              {visibleIncoming.length === 0 ? (
                 <p className="px-1.5 text-xs text-slate-500 dark:text-slate-400">
                   لا توجد طلبات واردة.
                 </p>
               ) : (
                 <div className="space-y-1.5">
-                  {incomingRequests.map((req) => (
+                  {visibleIncoming.map((req) => (
                     <div
                       key={req.id}
                       className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] p-2.5"
@@ -347,12 +407,24 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
 interface DirectMessagePaneProps {
   currentUid: string;
   friend: UserFriend | null;
+  isFriendBlocked: boolean;
   messages: DirectMessage[];
   loading: boolean;
   isMutedDm: boolean;
+  memes: UserMeme[];
+  sounds: SoundClip[];
   onToggleMuteDm: () => void;
   onInviteFriend: (friend: UserFriend) => void;
-  onSendMessage: (text: string) => Promise<void>;
+  onBlockFriend: (friend: UserFriend) => void;
+  onUnblockFriend: (friendUid: string) => void;
+  onSendMessage: (payload: {
+    text: string;
+    memeUrl?: string;
+    memeTitle?: string;
+    soundUrl?: string;
+    soundTitle?: string;
+    soundDuration?: number;
+  }) => Promise<void>;
   onDeleteMessage: (messageId: string) => Promise<void>;
   formatTime: (ts: DirectMessage['createdAt']) => string;
 }
@@ -360,17 +432,23 @@ interface DirectMessagePaneProps {
 export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
   currentUid,
   friend,
+  isFriendBlocked,
   messages,
   loading,
   isMutedDm,
+  memes,
+  sounds,
   onToggleMuteDm,
   onInviteFriend,
+  onBlockFriend,
+  onUnblockFriend,
   onSendMessage,
   onDeleteMessage,
   formatTime,
 }) => {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [mediaDrawer, setMediaDrawer] = useState<'none' | 'memes' | 'sounds'>('none');
   const dmEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -379,14 +457,14 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
 
   if (!friend) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6">
+      <div className="flex-1 flex items-center justify-center p-6 bg-white dark:bg-[#141821]">
         <div className="max-w-md text-center space-y-3">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-500">
             <MessageSquare className="h-7 w-7" />
           </div>
           <h2 className="font-display text-xl font-bold">المحادثات الخاصة والأصدقاء</h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            اختر صديقًا من القائمة الجانبية لبدء محادثة خاصة فورية، أو أضف أصدقاء جدد باستخدام معرّفهم الفريد (ID).
+            اختر صديقًا من القائمة الجانبية لبدء محادثة خاصة فورية، أو أضف أصدقاء جدد باستخدام الآي دي الرقمي (10 أرقام) أو رابط الملف الشخصي.
           </p>
         </div>
       </div>
@@ -396,33 +474,33 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sending || isFriendBlocked) return;
     setSending(true);
     setText('');
     try {
-      await onSendMessage(trimmed);
+      await onSendMessage({ text: trimmed });
     } finally {
       setSending(false);
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0">
-      {/* Sub-header for DM friend actions */}
-      <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-white/[0.06] bg-slate-50/70 dark:bg-[#11151E] flex items-center justify-between gap-3 shrink-0">
+    <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#141821]">
+      {/* Sub-header for DM friend actions (100% opaque surface) */}
+      <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#11151E] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <Avatar src={friend.photoURL} name={friend.displayName} size="sm" />
           <div className="min-w-0">
             <p className="text-sm font-bold truncate text-slate-900 dark:text-white">
               {friend.displayName}
             </p>
-            <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-              {friend.uid}
+            <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+              {friend.numericId ? `ID: ${friend.numericId}` : friend.uid}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <button
             type="button"
             onClick={onToggleMuteDm}
@@ -437,6 +515,26 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
             <span className="hidden sm:inline">{isMutedDm ? 'مكتوم' : 'كتم التنبيهات'}</span>
           </button>
 
+          {isFriendBlocked ? (
+            <button
+              type="button"
+              onClick={() => onUnblockFriend(friend.uid)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+            >
+              <span>إلغاء الحظر</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onBlockFriend(friend)}
+              title="حظر الصديق"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+            >
+              <Ban className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">حظر</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => onInviteFriend(friend)}
@@ -449,8 +547,16 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
       </div>
 
       {/* Messages feed */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4">
-        {loading ? (
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4 bg-white dark:bg-[#141821]">
+        {isFriendBlocked ? (
+          <div className="py-12 text-center space-y-3">
+            <Ban className="h-8 w-8 mx-auto text-amber-500" />
+            <p className="text-sm font-bold">هذا الصديق محظور حاليًا</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              يمكنك إلغاء الحظر من الزر بالأعلى أو من صفحة الإعدادات لمتابعة المحادثة.
+            </p>
+          </div>
+        ) : loading ? (
           <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
             جارٍ تحميل المحادثة...
           </div>
@@ -464,12 +570,12 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
             return (
               <article
                 key={msg.id}
-                className="group flex items-start justify-between gap-3 rounded-xl px-2.5 py-2 -mx-2.5 hover:bg-slate-100/70 dark:hover:bg-white/[0.03] transition-colors"
+                className="group flex items-start justify-between gap-3 rounded-xl px-2.5 py-2 -mx-2.5 hover:bg-slate-100 dark:hover:bg-white/[0.04] transition-colors"
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <Avatar src={msg.senderPhotoURL} name={msg.senderName} size="md" className="mt-0.5" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-2 mb-0.5">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-baseline gap-2">
                       <span className="text-sm font-bold text-slate-900 dark:text-white">
                         {msg.senderName}
                       </span>
@@ -480,9 +586,40 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
                         {formatTime(msg.createdAt)}
                       </time>
                     </div>
-                    <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words">
-                      {msg.text}
-                    </p>
+                    {msg.text && (
+                      <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words">
+                        {msg.text}
+                      </p>
+                    )}
+                    {msg.memeUrl && (
+                      <div className="max-w-xs rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#0B0E14]">
+                        <img
+                          src={msg.memeUrl}
+                          alt={msg.memeTitle || 'ميم'}
+                          className="w-full max-h-64 object-contain"
+                        />
+                        {msg.memeTitle && (
+                          <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            {msg.memeTitle}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {msg.soundUrl && (
+                      <button
+                        type="button"
+                        onClick={() => playAudioDataUrl(msg.soundUrl!)}
+                        className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                      >
+                        <Volume2 className="h-4 w-4 shrink-0" />
+                        <span>{msg.soundTitle || 'مقطع صوتي'}</span>
+                        {msg.soundDuration && (
+                          <span className="font-mono text-[11px] opacity-80">
+                            {msg.soundDuration.toFixed(1)}ث
+                          </span>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -504,36 +641,127 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
         <div ref={dmEndRef} />
       </div>
 
-      {/* Composer */}
-      <form
-        onSubmit={handleSubmit}
-        className="px-4 sm:px-6 pb-4 pt-2 border-t border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#141821] shrink-0"
-      >
-        <div className="flex items-end gap-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0E1219] px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-indigo-500/70 transition-shadow">
-          <textarea
-            rows={1}
-            maxLength={VALIDATION_LIMITS.MESSAGE_TEXT_MAX_LEN}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSubmit();
-              }
-            }}
-            placeholder={`أرسل رسالة خاصة إلى ${friend.displayName}`}
-            className="flex-1 resize-none bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none max-h-36 py-1.5 leading-relaxed"
-          />
-          <button
-            type="submit"
-            disabled={sending || !text.trim()}
-            aria-label="إرسال الرسالة الخاصة"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <SendHorizontal className="h-4 w-4 rotate-180" />
-          </button>
+      {/* Memes & Sounds Picker Drawer */}
+      {!isFriendBlocked && mediaDrawer !== 'none' && (
+        <div className="px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#10141D] max-h-56 overflow-y-auto shrink-0">
+          {mediaDrawer === 'memes' ? (
+            memes.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                لا توجد ميمز في مكتبتك. أضفها من صفحة الإعدادات.
+              </p>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                {memes.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={async () => {
+                      setMediaDrawer('none');
+                      await onSendMessage({
+                        text: text.trim(),
+                        memeUrl: m.imageDataUrl,
+                        memeTitle: m.title,
+                      });
+                      setText('');
+                    }}
+                    className="rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] hover:border-indigo-500 transition-colors cursor-pointer text-right"
+                  >
+                    <img src={m.imageDataUrl} alt={m.title} className="w-full h-16 object-cover" />
+                    <p className="px-1.5 py-1 text-[10px] font-semibold truncate">{m.title}</p>
+                  </button>
+                ))}
+              </div>
+            )
+          ) : sounds.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              لا توجد مقاطع صوتية في مكتبتك. أضفها من صفحة الإعدادات (≤ 10 ثوانٍ).
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {sounds.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={async () => {
+                    setMediaDrawer('none');
+                    await onSendMessage({
+                      text: text.trim(),
+                      soundUrl: s.audioDataUrl,
+                      soundTitle: s.title,
+                      soundDuration: s.durationSec,
+                    });
+                    setText('');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>{s.title}</span>
+                  <span className="font-mono text-[10px] opacity-75">{s.durationSec.toFixed(1)}ث</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      </form>
+      )}
+
+      {/* Composer */}
+      {!isFriendBlocked && (
+        <form
+          onSubmit={handleSubmit}
+          className="px-4 sm:px-6 pb-4 pt-2 border-t border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#141821] shrink-0"
+        >
+          <div className="flex items-end gap-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0E1219] px-3 py-2 focus-within:ring-2 focus-within:ring-indigo-500/70 transition-shadow">
+            <button
+              type="button"
+              onClick={() => setMediaDrawer((d) => (d === 'memes' ? 'none' : 'memes'))}
+              title="إرسال ميم"
+              aria-label="إرسال ميم"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                mediaDrawer === 'memes'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+              }`}
+            >
+              <Sparkles className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMediaDrawer((d) => (d === 'sounds' ? 'none' : 'sounds'))}
+              title="إرسال مقطع صوتي"
+              aria-label="إرسال مقطع صوتي"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                mediaDrawer === 'sounds'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+              }`}
+            >
+              <Music className="h-4 w-4" />
+            </button>
+            <textarea
+              rows={1}
+              maxLength={VALIDATION_LIMITS.MESSAGE_TEXT_MAX_LEN}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSubmit();
+                }
+              }}
+              placeholder={`أرسل رسالة خاصة إلى ${friend.displayName}`}
+              className="flex-1 resize-none bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none max-h-36 py-1.5 leading-relaxed"
+            />
+            <button
+              type="submit"
+              disabled={sending || !text.trim()}
+              aria-label="إرسال الرسالة الخاصة"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <SendHorizontal className="h-4 w-4 rotate-180" />
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 };

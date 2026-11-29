@@ -1,8 +1,10 @@
 import type { User } from 'firebase/auth';
 import {
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   increment,
   serverTimestamp,
   setDoc,
@@ -10,12 +12,18 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import type { ParsedMediaLink } from './musicUtils';
 import {
+  FIXED_APP_NAME,
   VALIDATION_LIMITS,
+  type AppSettings,
+  type BlockCategory,
   type ChannelType,
   type FriendRequest,
+  type MusicQueueItem,
   type NotificationSettings,
   type ServerInvite,
+  type ServerMusicState,
   type UserMembership,
   type UserProfile,
 } from '../types/chat';
@@ -29,6 +37,16 @@ function generateSafeId(prefix: string, length = 12): string {
     suffix += chars[bytes[i] % chars.length];
   }
   return `${prefix}_${suffix}`;
+}
+
+export function generateTenDigitId(): string {
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  let id = String((bytes[0] % 9) + 1); // First digit 1-9
+  for (let i = 1; i < 10; i++) {
+    id += String(bytes[i] % 10);
+  }
+  return id;
 }
 
 export function getPairId(uidA: string, uidB: string): string {
@@ -61,44 +79,443 @@ export function extractInviteCode(input: string): string {
   return trimmed.replace(/^.*invite=/, '').split('&')[0].trim();
 }
 
-export function safeDisplayName(user: User): string {
-  const raw = (user.displayName || user.email?.split('@')[0] || 'مستخدم').trim();
+export function extractProfileIdentifier(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  try {
+    if (trimmed.includes('://') || trimmed.includes('profile=')) {
+      const url = new URL(trimmed.startsWith('http') ? trimmed : `https://example.com/${trimmed}`);
+      const param = url.searchParams.get('profile');
+      if (param) return param.trim();
+    }
+  } catch {
+    // Fallback
+  }
+  return trimmed.replace(/^.*profile=/, '').split('&')[0].trim();
+}
+
+export function buildProfileLink(numericIdOrUid: string): string {
+  return `${window.location.origin}/?profile=${encodeURIComponent(numericIdOrUid)}`;
+}
+
+export function safeDisplayName(user: User, profile?: UserProfile | null): string {
+  const raw = (
+    profile?.displayName ||
+    user.displayName ||
+    user.email?.split('@')[0] ||
+    'مستخدم'
+  ).trim();
   return raw.slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) || 'مستخدم';
 }
 
-export function safePhotoURL(user: User): string {
-  return (user.photoURL || '').slice(0, VALIDATION_LIMITS.PHOTO_URL_MAX_LEN);
+export function safePhotoURL(user: User, profile?: UserProfile | null): string {
+  return (profile?.photoURL ?? user.photoURL ?? '').slice(0, VALIDATION_LIMITS.PHOTO_URL_MAX_LEN);
 }
 
-export async function syncUserProfile(user: User): Promise<void> {
+async function claimUniqueNumericId(): Promise<string> {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const candidate = generateTenDigitId();
+    const indexSnap = await getDoc(doc(db, 'numericIds', candidate));
+    if (!indexSnap.exists()) {
+      return candidate;
+    }
+  }
+  throw new Error('تعذّر تخصيص معرّف رقمي فريد حاليًا، حاول مجددًا.');
+}
+
+export async function syncUserProfile(user: User): Promise<UserProfile> {
   const userPath = `users/${user.uid}`;
   const userRef = doc(db, 'users', user.uid);
-  const displayName = safeDisplayName(user);
-  const photoURL = safePhotoURL(user);
+  const fallbackName = safeDisplayName(user);
+  const fallbackPhoto = safePhotoURL(user);
 
   try {
     const snap = await getDoc(userRef);
     if (!snap.exists()) {
-      await setDoc(userRef, {
+      const numericId = await claimUniqueNumericId();
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'numericIds', numericId), {
+        numericId,
         uid: user.uid,
-        displayName,
-        photoURL,
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(userRef, {
+        uid: user.uid,
+        numericId,
+        displayName: fallbackName,
+        photoURL: fallbackPhoto,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-    } else {
-      await setDoc(
-        userRef,
-        {
-          displayName,
-          photoURL,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await batch.commit();
+      return {
+        uid: user.uid,
+        numericId,
+        displayName: fallbackName,
+        photoURL: fallbackPhoto,
+        createdAt: null,
+        updatedAt: null,
+      };
     }
+
+    const existing = snap.data() as UserProfile;
+    let numericId = existing.numericId;
+
+    if (!numericId || !VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(numericId)) {
+      numericId = await claimUniqueNumericId();
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'numericIds', numericId), {
+        numericId,
+        uid: user.uid,
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(userRef, {
+        numericId,
+        displayName: existing.displayName || fallbackName,
+        photoURL: existing.photoURL ?? fallbackPhoto,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      return {
+        ...existing,
+        numericId,
+        displayName: existing.displayName || fallbackName,
+        photoURL: existing.photoURL ?? fallbackPhoto,
+      };
+    }
+
+    // Ensure numericIds index exists for this user's numericId
+    const idxRef = doc(db, 'numericIds', numericId);
+    const idxSnap = await getDoc(idxRef);
+    if (!idxSnap.exists()) {
+      await setDoc(idxRef, {
+        numericId,
+        uid: user.uid,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    return existing;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, userPath);
+  }
+}
+
+export async function resolveUserTarget(rawInput: string): Promise<UserProfile | null> {
+  const cleaned = extractProfileIdentifier(rawInput);
+  if (!cleaned) return null;
+
+  try {
+    let targetUid = cleaned;
+    if (VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(cleaned)) {
+      const idxSnap = await getDoc(doc(db, 'numericIds', cleaned));
+      if (!idxSnap.exists()) return null;
+      targetUid = String(idxSnap.data().uid || '');
+    }
+
+    if (!targetUid || !VALIDATION_LIMITS.ID_PATTERN.test(targetUid)) {
+      return null;
+    }
+
+    const userSnap = await getDoc(doc(db, 'users', targetUid));
+    if (!userSnap.exists()) return null;
+    return userSnap.data() as UserProfile;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `users/${cleaned}`);
+  }
+}
+
+export async function updateAccountProfile(params: {
+  user: User;
+  displayName: string;
+  photoURL: string;
+  activeServerIds: string[];
+}): Promise<void> {
+  const cleanName = params.displayName.trim().slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN);
+  if (!cleanName) {
+    throw new Error('اسم العرض مطلوب.');
+  }
+  const cleanPhoto = params.photoURL.slice(0, VALIDATION_LIMITS.PHOTO_URL_MAX_LEN);
+  const path = `users/${params.user.uid}`;
+
+  try {
+    await updateDoc(doc(db, 'users', params.user.uid), {
+      displayName: cleanName,
+      photoURL: cleanPhoto,
+      updatedAt: serverTimestamp(),
+    });
+
+    await Promise.all(
+      params.activeServerIds.map((srvId) =>
+        updateDoc(doc(db, 'servers', srvId, 'members', params.user.uid), {
+          displayName: cleanName,
+          photoURL: cleanPhoto,
+        }).catch(() => {})
+      )
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveAppSettings(params: {
+  uid: string;
+  settings: AppSettings;
+}): Promise<void> {
+  const path = `users/${params.uid}/settings/app`;
+  const cleanBg = (params.settings.customBackgroundImage || '').slice(
+    0,
+    VALIDATION_LIMITS.BACKGROUND_IMAGE_MAX_LEN
+  );
+  const cleanPreset = (params.settings.backgroundPreset || 'default').slice(0, 40);
+  const overlayOpacity = Math.max(
+    0,
+    Math.min(90, Math.round(Number(params.settings.backgroundOverlayOpacity ?? 35)))
+  );
+
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'settings', 'app'), {
+      customAppName: FIXED_APP_NAME,
+      backgroundPreset: cleanPreset,
+      customBackgroundImage: cleanBg,
+      backgroundOverlayOpacity: overlayOpacity,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function blockUser(params: {
+  uid: string;
+  target: {
+    uid: string;
+    numericId?: string;
+    displayName: string;
+    photoURL: string;
+  };
+  category: BlockCategory;
+}): Promise<void> {
+  if (params.target.uid === params.uid) {
+    throw new Error('لا يمكنك حظر نفسك.');
+  }
+  const path = `users/${params.uid}/blocks/${params.target.uid}`;
+  const blockRef = doc(db, 'users', params.uid, 'blocks', params.target.uid);
+
+  try {
+    const existing = await getDoc(blockRef);
+    if (existing.exists()) {
+      await deleteDoc(blockRef);
+    }
+
+    await setDoc(blockRef, {
+      uid: params.target.uid,
+      ...(params.target.numericId ? { numericId: params.target.numericId.slice(0, 10) } : {}),
+      displayName:
+        params.target.displayName.trim().slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) || 'مستخدم',
+      photoURL: (params.target.photoURL || '').slice(0, VALIDATION_LIMITS.PHOTO_URL_MAX_LEN),
+      category: params.category,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function unblockUser(params: {
+  uid: string;
+  targetUid: string;
+}): Promise<void> {
+  const path = `users/${params.uid}/blocks/${params.targetUid}`;
+  try {
+    await deleteDoc(doc(db, 'users', params.uid, 'blocks', params.targetUid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function setMemberVolumePreference(params: {
+  uid: string;
+  targetUid: string;
+  volume: number;
+}): Promise<void> {
+  const path = `users/${params.uid}/memberVolumes/${params.targetUid}`;
+  const clamped = Math.max(0, Math.min(200, Math.round(params.volume)));
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'memberVolumes', params.targetUid), {
+      targetUid: params.targetUid,
+      volume: clamped,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function addUserMeme(params: {
+  uid: string;
+  title: string;
+  imageDataUrl: string;
+  currentCount: number;
+}): Promise<string> {
+  if (params.currentCount >= VALIDATION_LIMITS.MAX_USER_MEMES) {
+    throw new Error(`لقد وصلت للحد الأقصى للميمز (${VALIDATION_LIMITS.MAX_USER_MEMES} ميمز).`);
+  }
+  const cleanTitle = params.title.trim().slice(0, VALIDATION_LIMITS.MEDIA_TITLE_MAX_LEN) || 'ميم';
+  if (
+    !params.imageDataUrl ||
+    params.imageDataUrl.length > VALIDATION_LIMITS.MEME_IMAGE_MAX_LEN
+  ) {
+    throw new Error('حجم صورة الميم يتجاوز الحد المسموح به.');
+  }
+
+  const memeId = generateSafeId('meme', 12);
+  const path = `users/${params.uid}/memes/${memeId}`;
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'memes', memeId), {
+      id: memeId,
+      title: cleanTitle,
+      imageDataUrl: params.imageDataUrl,
+      createdAt: serverTimestamp(),
+    });
+    return memeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteUserMeme(params: {
+  uid: string;
+  memeId: string;
+}): Promise<void> {
+  const path = `users/${params.uid}/memes/${params.memeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', params.uid, 'memes', params.memeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function addUserSound(params: {
+  user: User;
+  profile?: UserProfile | null;
+  title: string;
+  audioDataUrl: string;
+  durationSec: number;
+  currentCount: number;
+}): Promise<string> {
+  if (params.currentCount >= VALIDATION_LIMITS.MAX_USER_SOUNDS) {
+    throw new Error(
+      `لقد وصلت للحد الأقصى للمقاطع الصوتية (${VALIDATION_LIMITS.MAX_USER_SOUNDS} مقطعًا).`
+    );
+  }
+  if (
+    params.durationSec <= 0 ||
+    params.durationSec > VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC + 0.05
+  ) {
+    throw new Error(
+      `مدة المقطع الصوتي يجب ألا تتجاوز ${VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثوانٍ.`
+    );
+  }
+  if (
+    !params.audioDataUrl ||
+    params.audioDataUrl.length > VALIDATION_LIMITS.SOUND_AUDIO_MAX_LEN
+  ) {
+    throw new Error('حجم الملف الصوتي يتجاوز الحد المسموح به.');
+  }
+
+  const soundId = generateSafeId('snd', 12);
+  const cleanTitle =
+    params.title.trim().slice(0, VALIDATION_LIMITS.MEDIA_TITLE_MAX_LEN) || 'مقطع صوتي';
+  const path = `users/${params.user.uid}/sounds/${soundId}`;
+
+  try {
+    await setDoc(doc(db, 'users', params.user.uid, 'sounds', soundId), {
+      id: soundId,
+      title: cleanTitle,
+      audioDataUrl: params.audioDataUrl,
+      durationSec: Number(params.durationSec.toFixed(2)),
+      createdBy: params.user.uid,
+      createdByName: safeDisplayName(params.user, params.profile),
+      createdAt: serverTimestamp(),
+    });
+    return soundId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteUserSound(params: {
+  uid: string;
+  soundId: string;
+}): Promise<void> {
+  const path = `users/${params.uid}/sounds/${params.soundId}`;
+  try {
+    await deleteDoc(doc(db, 'users', params.uid, 'sounds', params.soundId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function addServerSound(params: {
+  serverId: string;
+  user: User;
+  profile?: UserProfile | null;
+  title: string;
+  audioDataUrl: string;
+  durationSec: number;
+  currentCount: number;
+}): Promise<string> {
+  if (params.currentCount >= VALIDATION_LIMITS.MAX_SERVER_SOUNDS) {
+    throw new Error(
+      `وصل السيرفر للحد الأقصى للمقاطع الصوتية (${VALIDATION_LIMITS.MAX_SERVER_SOUNDS} مقطعًا).`
+    );
+  }
+  if (
+    params.durationSec <= 0 ||
+    params.durationSec > VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC + 0.05
+  ) {
+    throw new Error(
+      `مدة المقطع الصوتي يجب ألا تتجاوز ${VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثوانٍ.`
+    );
+  }
+  if (
+    !params.audioDataUrl ||
+    params.audioDataUrl.length > VALIDATION_LIMITS.SOUND_AUDIO_MAX_LEN
+  ) {
+    throw new Error('حجم الملف الصوتي يتجاوز الحد المسموح به.');
+  }
+
+  const soundId = generateSafeId('ssnd', 12);
+  const cleanTitle =
+    params.title.trim().slice(0, VALIDATION_LIMITS.MEDIA_TITLE_MAX_LEN) || 'صوت السيرفر';
+  const path = `servers/${params.serverId}/sounds/${soundId}`;
+
+  try {
+    await setDoc(doc(db, 'servers', params.serverId, 'sounds', soundId), {
+      id: soundId,
+      title: cleanTitle,
+      audioDataUrl: params.audioDataUrl,
+      durationSec: Number(params.durationSec.toFixed(2)),
+      createdBy: params.user.uid,
+      createdByName: safeDisplayName(params.user, params.profile),
+      createdAt: serverTimestamp(),
+    });
+    return soundId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteServerSound(params: {
+  serverId: string;
+  soundId: string;
+}): Promise<void> {
+  const path = `servers/${params.serverId}/sounds/${params.soundId}`;
+  try {
+    await deleteDoc(doc(db, 'servers', params.serverId, 'sounds', params.soundId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -106,6 +523,7 @@ export async function createServer(params: {
   name: string;
   iconColor: string;
   user: User;
+  profile?: UserProfile | null;
 }): Promise<{ serverId: string; channelId: string; inviteCode: string }> {
   const cleanName = params.name.trim().slice(0, VALIDATION_LIMITS.SERVER_NAME_MAX_LEN);
   if (!cleanName) {
@@ -118,8 +536,8 @@ export async function createServer(params: {
   const serverId = generateSafeId('srv', 14);
   const channelId = generateSafeId('ch', 12);
   const inviteCode = generateInviteCode(10);
-  const displayName = safeDisplayName(params.user);
-  const photoURL = safePhotoURL(params.user);
+  const displayName = safeDisplayName(params.user, params.profile);
+  const photoURL = safePhotoURL(params.user, params.profile);
 
   const batch = writeBatch(db);
 
@@ -129,11 +547,14 @@ export async function createServer(params: {
     iconColor,
     ownerId: params.user.uid,
     defaultInviteCode: inviteCode,
+    maxMembers: VALIDATION_LIMITS.MAX_SERVER_MEMBERS,
+    maxSounds: VALIDATION_LIMITS.MAX_SERVER_SOUNDS,
     createdAt: serverTimestamp(),
   });
 
   batch.set(doc(db, 'servers', serverId, 'members', params.user.uid), {
     uid: params.user.uid,
+    ...(params.profile?.numericId ? { numericId: params.profile.numericId } : {}),
     displayName,
     photoURL,
     role: 'owner',
@@ -232,14 +653,37 @@ export async function sendMessage(params: {
   channelId: string;
   text: string;
   user: User;
+  profile?: UserProfile | null;
+  memeUrl?: string;
+  memeTitle?: string;
+  soundUrl?: string;
+  soundTitle?: string;
+  soundDuration?: number;
+  isBot?: boolean;
+  mediaLinkUrl?: string;
+  mediaLinkTitle?: string;
 }): Promise<void> {
   const cleanText = params.text.trim().slice(0, VALIDATION_LIMITS.MESSAGE_TEXT_MAX_LEN);
-  if (!cleanText) return;
+  const cleanMediaUrl =
+    params.mediaLinkUrl && /^https?:\/\/.+/.test(params.mediaLinkUrl.trim())
+      ? params.mediaLinkUrl.trim().slice(0, VALIDATION_LIMITS.MEDIA_LINK_MAX_LEN)
+      : '';
+  const hasMedia = Boolean(params.memeUrl || params.soundUrl || cleanMediaUrl);
+  if (!cleanText && !hasMedia) return;
 
   const messageId = generateSafeId('msg', 16);
   const path = `servers/${params.serverId}/channels/${params.channelId}/messages/${messageId}`;
-  const senderName = safeDisplayName(params.user);
-  const senderPhotoURL = safePhotoURL(params.user);
+  const senderName = params.isBot
+    ? 'بوت الموسيقى 🎵'
+    : safeDisplayName(params.user, params.profile);
+  const senderPhotoURL = safePhotoURL(params.user, params.profile);
+
+  const summaryText =
+    cleanText ||
+    (params.memeTitle ? `ميم: ${params.memeTitle}` : '') ||
+    (params.soundTitle ? `مقطع صوتي: ${params.soundTitle}` : '') ||
+    (params.mediaLinkTitle ? `رابط: ${params.mediaLinkTitle}` : '') ||
+    'مرفق';
 
   const batch = writeBatch(db);
   batch.set(
@@ -252,6 +696,38 @@ export async function sendMessage(params: {
       senderName,
       senderPhotoURL,
       text: cleanText,
+      ...(params.isBot ? { isBot: true } : {}),
+      ...(cleanMediaUrl
+        ? {
+            mediaLinkUrl: cleanMediaUrl,
+            ...(params.mediaLinkTitle
+              ? {
+                  mediaLinkTitle: params.mediaLinkTitle
+                    .trim()
+                    .slice(0, VALIDATION_LIMITS.MEDIA_LINK_TITLE_MAX_LEN),
+                }
+              : {}),
+          }
+        : {}),
+      ...(params.memeUrl
+        ? {
+            memeUrl: params.memeUrl.slice(0, VALIDATION_LIMITS.MEME_IMAGE_MAX_LEN),
+            ...(params.memeTitle
+              ? { memeTitle: params.memeTitle.slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) }
+              : {}),
+          }
+        : {}),
+      ...(params.soundUrl
+        ? {
+            soundUrl: params.soundUrl.slice(0, VALIDATION_LIMITS.SOUND_AUDIO_MAX_LEN),
+            ...(params.soundTitle
+              ? { soundTitle: params.soundTitle.slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) }
+              : {}),
+            ...(params.soundDuration
+              ? { soundDuration: Math.min(10, Math.max(0.1, Number(params.soundDuration))) }
+              : {}),
+          }
+        : {}),
       createdAt: serverTimestamp(),
     }
   );
@@ -261,7 +737,7 @@ export async function sendMessage(params: {
     lastMessageAt: serverTimestamp(),
     lastMessageSenderId: params.user.uid,
     lastMessageSenderName: senderName,
-    lastMessageText: cleanText.slice(0, VALIDATION_LIMITS.LAST_MESSAGE_TEXT_MAX_LEN),
+    lastMessageText: summaryText.slice(0, VALIDATION_LIMITS.LAST_MESSAGE_TEXT_MAX_LEN),
   });
 
   try {
@@ -347,8 +823,9 @@ export async function createNewInvite(params: {
 export async function joinServerByInvite(params: {
   invite: ServerInvite;
   user: User;
+  profile?: UserProfile | null;
 }): Promise<string> {
-  const { invite, user } = params;
+  const { invite, user, profile } = params;
   const memberRef = doc(db, 'servers', invite.serverId, 'members', user.uid);
   const membershipRef = doc(db, 'users', user.uid, 'memberships', invite.serverId);
   const banRef = doc(db, 'servers', invite.serverId, 'bans', user.uid);
@@ -378,11 +855,27 @@ export async function joinServerByInvite(params: {
       return invite.serverId;
     }
 
+    // Check 50-member capacity if accessible
+    try {
+      const membersSnap = await getDocs(collection(db, 'servers', invite.serverId, 'members'));
+      if (membersSnap.size >= VALIDATION_LIMITS.MAX_SERVER_MEMBERS) {
+        throw new Error(
+          `عذرًا، وصل السيرفر إلى الحد الأقصى المسموح به (${VALIDATION_LIMITS.MAX_SERVER_MEMBERS} عضوًا).`
+        );
+      }
+    } catch (capErr) {
+      if (capErr instanceof Error && capErr.message.includes('الحد الأقصى')) {
+        throw capErr;
+      }
+      // If member list read is restricted before joining, proceed safely
+    }
+
     const batch = writeBatch(db);
     batch.set(memberRef, {
       uid: user.uid,
-      displayName: safeDisplayName(user),
-      photoURL: safePhotoURL(user),
+      ...(profile?.numericId ? { numericId: profile.numericId } : {}),
+      displayName: safeDisplayName(user, profile),
+      photoURL: safePhotoURL(user, profile),
       role: 'member',
       inviteCode: invite.code,
       joinedAt: serverTimestamp(),
@@ -410,7 +903,10 @@ export async function joinServerByInvite(params: {
     await batch.commit();
     return invite.serverId;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('حظرك')) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('حظرك') || error.message.includes('الحد الأقصى'))
+    ) {
       throw error;
     }
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -420,8 +916,9 @@ export async function joinServerByInvite(params: {
 export async function rejoinKickedServer(params: {
   membership: UserMembership;
   user: User;
+  profile?: UserProfile | null;
 }): Promise<string> {
-  const { membership, user } = params;
+  const { membership, user, profile } = params;
   const serverId = membership.serverId;
   const memberRef = doc(db, 'servers', serverId, 'members', user.uid);
   const membershipRef = doc(db, 'users', user.uid, 'memberships', serverId);
@@ -437,8 +934,9 @@ export async function rejoinKickedServer(params: {
     const batch = writeBatch(db);
     batch.set(memberRef, {
       uid: user.uid,
-      displayName: safeDisplayName(user),
-      photoURL: safePhotoURL(user),
+      ...(profile?.numericId ? { numericId: profile.numericId } : {}),
+      displayName: safeDisplayName(user, profile),
+      photoURL: safePhotoURL(user, profile),
       role: 'member',
       joinedAt: serverTimestamp(),
     });
@@ -499,6 +997,68 @@ export async function setMemberModeration(params: {
   }
 }
 
+
+
+export async function disconnectMemberFromVoice(params: {
+  serverId: string;
+  targetUid: string;
+  voiceChannelId: string;
+}): Promise<void> {
+  const path = `servers/${params.serverId}/channels/${params.voiceChannelId}/voiceParticipants/${params.targetUid}`;
+  try {
+    await deleteDoc(
+      doc(
+        db,
+        'servers',
+        params.serverId,
+        'channels',
+        params.voiceChannelId,
+        'voiceParticipants',
+        params.targetUid
+      )
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function moveMemberToVoiceChannel(params: {
+  serverId: string;
+  targetUid: string;
+  targetChannelId: string;
+  targetChannelName: string;
+}): Promise<void> {
+  const path = `servers/${params.serverId}/members/${params.targetUid}`;
+  const nonce = generateSafeId('mv', 10);
+  try {
+    await updateDoc(doc(db, 'servers', params.serverId, 'members', params.targetUid), {
+      pendingVoiceMoveChannelId: params.targetChannelId,
+      pendingVoiceMoveChannelName: params.targetChannelName.slice(
+        0,
+        VALIDATION_LIMITS.CHANNEL_NAME_MAX_LEN
+      ),
+      pendingVoiceMoveNonce: nonce,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function clearPendingVoiceMove(params: {
+  serverId: string;
+  uid: string;
+}): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'servers', params.serverId, 'members', params.uid), {
+      pendingVoiceMoveChannelId: '',
+      pendingVoiceMoveChannelName: '',
+      pendingVoiceMoveNonce: '',
+    });
+  } catch {
+    // Ignore transient errors
+  }
+}
+
 export async function softKickMember(params: {
   serverId: string;
   targetUid: string;
@@ -510,6 +1070,36 @@ export async function softKickMember(params: {
   batch.update(doc(db, 'users', params.targetUid, 'memberships', params.serverId), {
     kicked: true,
   });
+
+  try {
+    await batch.commit();
+    if (params.voiceChannelId) {
+      deleteDoc(
+        doc(
+          db,
+          'servers',
+          params.serverId,
+          'channels',
+          params.voiceChannelId,
+          'voiceParticipants',
+          params.targetUid
+        )
+      ).catch(() => {});
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function kickMemberFull(params: {
+  serverId: string;
+  targetUid: string;
+  voiceChannelId?: string | null;
+}): Promise<void> {
+  const path = `servers/${params.serverId}/members/${params.targetUid}`;
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'servers', params.serverId, 'members', params.targetUid));
+  batch.delete(doc(db, 'users', params.targetUid, 'memberships', params.serverId));
 
   try {
     await batch.commit();
@@ -628,36 +1218,29 @@ export async function removeStaleMembership(params: {
 /* ---------------- Friends & Direct Messages ---------------- */
 
 export async function sendFriendRequest(params: {
-  targetUid: string;
+  targetInput: string;
   user: User;
+  profile?: UserProfile | null;
 }): Promise<void> {
-  const cleanTargetUid = params.targetUid.trim();
-  if (!cleanTargetUid || !VALIDATION_LIMITS.ID_PATTERN.test(cleanTargetUid)) {
-    throw new Error('معرّف المستخدم غير صالح.');
+  const targetProfile = await resolveUserTarget(params.targetInput);
+  if (!targetProfile) {
+    throw new Error('لم يتم العثور على مستخدم بهذا الآي دي أو الرابط.');
   }
+
+  const cleanTargetUid = targetProfile.uid;
   if (cleanTargetUid === params.user.uid) {
     throw new Error('لا يمكنك إضافة نفسك كصديق.');
+  }
+
+  const blockCheck = await getDoc(doc(db, 'users', params.user.uid, 'blocks', cleanTargetUid));
+  if (blockCheck.exists()) {
+    throw new Error('هذا المستخدم موجود في قائمة الحظر لديك. قم بإلغاء الحظر أولًا.');
   }
 
   const friendRef = doc(db, 'users', params.user.uid, 'friends', cleanTargetUid);
   const existingFriend = await getDoc(friendRef);
   if (existingFriend.exists()) {
     throw new Error('هذا المستخدم موجود بالفعل في قائمة أصدقائك.');
-  }
-
-  const targetProfileRef = doc(db, 'users', cleanTargetUid);
-  let targetProfile: UserProfile | null = null;
-  try {
-    const snap = await getDoc(targetProfileRef);
-    if (!snap.exists()) {
-      throw new Error('لم يتم العثور على مستخدم بهذا المعرّف.');
-    }
-    targetProfile = snap.data() as UserProfile;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('لم يتم العثور')) {
-      throw error;
-    }
-    handleFirestoreError(error, OperationType.GET, `users/${cleanTargetUid}`);
   }
 
   const requestId = getPairId(params.user.uid, cleanTargetUid);
@@ -681,8 +1264,8 @@ export async function sendFriendRequest(params: {
     handleFirestoreError(error, OperationType.GET, `friendRequests/${requestId}`);
   }
 
-  const fromName = safeDisplayName(params.user);
-  const fromPhotoURL = safePhotoURL(params.user);
+  const fromName = safeDisplayName(params.user, params.profile);
+  const fromPhotoURL = safePhotoURL(params.user, params.profile);
   const notifId = generateSafeId('ntf', 14);
 
   const batch = writeBatch(db);
@@ -722,11 +1305,23 @@ export async function sendFriendRequest(params: {
 export async function acceptFriendRequest(params: {
   request: FriendRequest;
   user: User;
+  profile?: UserProfile | null;
 }): Promise<string> {
-  const { request, user } = params;
+  const { request, user, profile } = params;
   const dmId = request.id;
-  const myName = safeDisplayName(user);
-  const myPhotoURL = safePhotoURL(user);
+  const myName = safeDisplayName(user, profile);
+  const myPhotoURL = safePhotoURL(user, profile);
+
+  // Fetch sender profile to capture their 10-digit numericId if present
+  let senderNumericId: string | undefined;
+  try {
+    const senderSnap = await getDoc(doc(db, 'users', request.fromUid));
+    if (senderSnap.exists()) {
+      senderNumericId = (senderSnap.data() as UserProfile).numericId;
+    }
+  } catch {
+    // Ignore
+  }
 
   const dmRef = doc(db, 'directMessages', dmId);
   let dmExists = false;
@@ -740,6 +1335,7 @@ export async function acceptFriendRequest(params: {
   const batch = writeBatch(db);
   batch.set(doc(db, 'users', user.uid, 'friends', request.fromUid), {
     uid: request.fromUid,
+    ...(senderNumericId ? { numericId: senderNumericId } : {}),
     displayName: request.fromName,
     photoURL: request.fromPhotoURL,
     dmId,
@@ -748,6 +1344,7 @@ export async function acceptFriendRequest(params: {
 
   batch.set(doc(db, 'users', request.fromUid, 'friends', user.uid), {
     uid: user.uid,
+    ...(profile?.numericId ? { numericId: profile.numericId } : {}),
     displayName: myName,
     photoURL: myPhotoURL,
     dmId,
@@ -827,15 +1424,28 @@ export async function sendDirectMessage(params: {
   recipientUid: string;
   text: string;
   user: User;
+  profile?: UserProfile | null;
+  memeUrl?: string;
+  memeTitle?: string;
+  soundUrl?: string;
+  soundTitle?: string;
+  soundDuration?: number;
 }): Promise<void> {
   const cleanText = params.text.trim().slice(0, VALIDATION_LIMITS.MESSAGE_TEXT_MAX_LEN);
-  if (!cleanText) return;
+  const hasMedia = Boolean(params.memeUrl || params.soundUrl);
+  if (!cleanText && !hasMedia) return;
 
   const messageId = generateSafeId('dm', 16);
   const notifId = generateSafeId('ntf', 14);
-  const senderName = safeDisplayName(params.user);
-  const senderPhotoURL = safePhotoURL(params.user);
+  const senderName = safeDisplayName(params.user, params.profile);
+  const senderPhotoURL = safePhotoURL(params.user, params.profile);
   const path = `directMessages/${params.dmId}/messages/${messageId}`;
+
+  const summaryText =
+    cleanText ||
+    (params.memeTitle ? `ميم: ${params.memeTitle}` : '') ||
+    (params.soundTitle ? `مقطع صوتي: ${params.soundTitle}` : '') ||
+    'مرفق';
 
   const batch = writeBatch(db);
   batch.set(doc(db, 'directMessages', params.dmId, 'messages', messageId), {
@@ -845,12 +1455,31 @@ export async function sendDirectMessage(params: {
     senderName,
     senderPhotoURL,
     text: cleanText,
+    ...(params.memeUrl
+      ? {
+          memeUrl: params.memeUrl.slice(0, VALIDATION_LIMITS.MEME_IMAGE_MAX_LEN),
+          ...(params.memeTitle
+            ? { memeTitle: params.memeTitle.slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) }
+            : {}),
+        }
+      : {}),
+    ...(params.soundUrl
+      ? {
+          soundUrl: params.soundUrl.slice(0, VALIDATION_LIMITS.SOUND_AUDIO_MAX_LEN),
+          ...(params.soundTitle
+            ? { soundTitle: params.soundTitle.slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) }
+            : {}),
+          ...(params.soundDuration
+            ? { soundDuration: Math.min(10, Math.max(0.1, Number(params.soundDuration))) }
+            : {}),
+        }
+      : {}),
     createdAt: serverTimestamp(),
   });
 
   batch.update(doc(db, 'directMessages', params.dmId), {
     messageCount: increment(1),
-    lastMessageText: cleanText.slice(0, VALIDATION_LIMITS.LAST_MESSAGE_TEXT_MAX_LEN),
+    lastMessageText: summaryText.slice(0, VALIDATION_LIMITS.LAST_MESSAGE_TEXT_MAX_LEN),
     lastMessageSenderId: params.user.uid,
     lastMessageSenderName: senderName,
     updatedAt: serverTimestamp(),
@@ -861,7 +1490,7 @@ export async function sendDirectMessage(params: {
     recipientId: params.recipientUid,
     type: 'dm_message',
     title: `رسالة خاصة من ${senderName}`.slice(0, 120),
-    body: cleanText.slice(0, 240),
+    body: summaryText.slice(0, 240),
     fromUid: params.user.uid,
     fromName: senderName,
     fromPhotoURL: senderPhotoURL,
@@ -893,8 +1522,9 @@ export async function inviteFriendToServer(params: {
   friendUid: string;
   membership: UserMembership;
   user: User;
+  profile?: UserProfile | null;
 }): Promise<void> {
-  const { friendUid, membership, user } = params;
+  const { friendUid, membership, user, profile } = params;
   const serverPath = `servers/${membership.serverId}`;
   let inviteCode = '';
 
@@ -921,8 +1551,8 @@ export async function inviteFriendToServer(params: {
     }
 
     const notifId = generateSafeId('ntf', 14);
-    const senderName = safeDisplayName(user);
-    const senderPhotoURL = safePhotoURL(user);
+    const senderName = safeDisplayName(user, profile);
+    const senderPhotoURL = safePhotoURL(user, profile);
 
     await setDoc(doc(db, 'users', friendUid, 'notifications', notifId), {
       id: notifId,
@@ -1021,6 +1651,208 @@ export async function markTargetRead(params: {
     await setDoc(doc(db, 'users', params.uid, 'readStates', params.targetId), {
       targetId: params.targetId,
       lastReadCount: Math.max(0, params.lastReadCount),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/* ---------------- Synchronized Server Music Bot ---------------- */
+
+export async function playOrQueueServerMusic(params: {
+  serverId: string;
+  user: User;
+  profile?: UserProfile | null;
+  media: ParsedMediaLink;
+  playImmediately?: boolean;
+}): Promise<{ status: 'playing' | 'queued'; queueLength: number }> {
+  const path = `servers/${params.serverId}/music/state`;
+  const musicRef = doc(db, 'servers', params.serverId, 'music', 'state');
+  const requesterName = safeDisplayName(params.user, params.profile);
+
+  try {
+    const snap = await getDoc(musicRef);
+    const current = snap.exists() ? (snap.data() as ServerMusicState) : null;
+    const hasCurrentTrack = Boolean(
+      current && current.sourceType !== 'none' && current.trackUrl
+    );
+
+    if (params.playImmediately || !hasCurrentTrack) {
+      await setDoc(musicRef, {
+        id: 'state',
+        serverId: params.serverId,
+        trackUrl: params.media.url,
+        trackTitle: params.media.title,
+        sourceType: params.media.sourceType,
+        ...(params.media.youtubeVideoId
+          ? { youtubeVideoId: params.media.youtubeVideoId }
+          : {}),
+        isPlaying: true,
+        requestedBy: params.user.uid,
+        requestedByName: requesterName,
+        queue: current?.queue || [],
+        updatedAt: serverTimestamp(),
+      });
+      return { status: 'playing', queueLength: current?.queue?.length || 0 };
+    }
+
+    const currentQueue = current?.queue || [];
+    if (currentQueue.length >= VALIDATION_LIMITS.MAX_MUSIC_QUEUE) {
+      throw new Error(
+        `قائمة انتظار البوت ممتلئة (الحد الأقصى ${VALIDATION_LIMITS.MAX_MUSIC_QUEUE} مقطعًا).`
+      );
+    }
+
+    const newItem: MusicQueueItem = {
+      id: generateSafeId('trk', 10),
+      url: params.media.url,
+      title: params.media.title,
+      sourceType: params.media.sourceType,
+      ...(params.media.youtubeVideoId
+        ? { youtubeVideoId: params.media.youtubeVideoId }
+        : {}),
+      requestedBy: params.user.uid,
+      requestedByName: requesterName,
+    };
+
+    const nextQueue = [...currentQueue, newItem];
+    await setDoc(musicRef, {
+      id: 'state',
+      serverId: params.serverId,
+      trackUrl: current!.trackUrl,
+      trackTitle: current!.trackTitle,
+      sourceType: current!.sourceType,
+      ...(current?.youtubeVideoId ? { youtubeVideoId: current.youtubeVideoId } : {}),
+      isPlaying: current!.isPlaying,
+      requestedBy: params.user.uid,
+      requestedByName: requesterName,
+      queue: nextQueue,
+      updatedAt: serverTimestamp(),
+    });
+    return { status: 'queued', queueLength: nextQueue.length };
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('ممتلئة')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function toggleServerMusicPlayState(params: {
+  serverId: string;
+  user: User;
+  profile?: UserProfile | null;
+  isPlaying: boolean;
+}): Promise<void> {
+  const path = `servers/${params.serverId}/music/state`;
+  const musicRef = doc(db, 'servers', params.serverId, 'music', 'state');
+  const requesterName = safeDisplayName(params.user, params.profile);
+
+  try {
+    const snap = await getDoc(musicRef);
+    if (!snap.exists()) {
+      throw new Error('لا يوجد مقطع قيد التشغيل حاليًا.');
+    }
+    const current = snap.data() as ServerMusicState;
+    if (current.sourceType === 'none' || !current.trackUrl) {
+      throw new Error('لا يوجد مقطع قيد التشغيل حاليًا.');
+    }
+
+    await setDoc(musicRef, {
+      id: 'state',
+      serverId: params.serverId,
+      trackUrl: current.trackUrl,
+      trackTitle: current.trackTitle,
+      sourceType: current.sourceType,
+      ...(current.youtubeVideoId ? { youtubeVideoId: current.youtubeVideoId } : {}),
+      isPlaying: params.isPlaying,
+      requestedBy: params.user.uid,
+      requestedByName: requesterName,
+      queue: current.queue || [],
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('لا يوجد مقطع')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function skipServerMusic(params: {
+  serverId: string;
+  user: User;
+  profile?: UserProfile | null;
+}): Promise<{ skippedTo: string | null }> {
+  const path = `servers/${params.serverId}/music/state`;
+  const musicRef = doc(db, 'servers', params.serverId, 'music', 'state');
+  const requesterName = safeDisplayName(params.user, params.profile);
+
+  try {
+    const snap = await getDoc(musicRef);
+    if (!snap.exists()) {
+      return { skippedTo: null };
+    }
+    const current = snap.data() as ServerMusicState;
+    const queue = current.queue || [];
+
+    if (queue.length > 0) {
+      const [nextItem, ...rest] = queue;
+      await setDoc(musicRef, {
+        id: 'state',
+        serverId: params.serverId,
+        trackUrl: nextItem.url,
+        trackTitle: nextItem.title,
+        sourceType: nextItem.sourceType,
+        ...(nextItem.youtubeVideoId ? { youtubeVideoId: nextItem.youtubeVideoId } : {}),
+        isPlaying: true,
+        requestedBy: params.user.uid,
+        requestedByName: requesterName,
+        queue: rest,
+        updatedAt: serverTimestamp(),
+      });
+      return { skippedTo: nextItem.title };
+    }
+
+    await setDoc(musicRef, {
+      id: 'state',
+      serverId: params.serverId,
+      trackUrl: '',
+      trackTitle: '',
+      sourceType: 'none',
+      isPlaying: false,
+      requestedBy: params.user.uid,
+      requestedByName: requesterName,
+      queue: [],
+      updatedAt: serverTimestamp(),
+    });
+    return { skippedTo: null };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function stopServerMusic(params: {
+  serverId: string;
+  user: User;
+  profile?: UserProfile | null;
+}): Promise<void> {
+  const path = `servers/${params.serverId}/music/state`;
+  const musicRef = doc(db, 'servers', params.serverId, 'music', 'state');
+  const requesterName = safeDisplayName(params.user, params.profile);
+
+  try {
+    await setDoc(musicRef, {
+      id: 'state',
+      serverId: params.serverId,
+      trackUrl: '',
+      trackTitle: '',
+      sourceType: 'none',
+      isPlaying: false,
+      requestedBy: params.user.uid,
+      requestedByName: requesterName,
+      queue: [],
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { FIXED_APP_NAME } from '../types/chat';
 
 interface PWAInstallButtonProps {
   compact?: boolean;
@@ -53,7 +54,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           >
             <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141923] p-6 text-slate-900 dark:text-slate-100">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold">تثبيت مجلس على هاتفك</h3>
+                <h3 className="text-base font-bold">تثبيت {FIXED_APP_NAME} على هاتفك</h3>
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}

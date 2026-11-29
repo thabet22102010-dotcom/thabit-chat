@@ -15,10 +15,11 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { safeDisplayName, safePhotoURL } from '../lib/chatService';
+import { clearPendingVoiceMove, safeDisplayName, safePhotoURL } from '../lib/chatService';
 import {
   VALIDATION_LIMITS,
   type ServerMember,
+  type UserProfile,
   type VoiceParticipant,
 } from '../types/chat';
 
@@ -57,6 +58,8 @@ export interface RemotePeerMedia {
 interface PeerState {
   pc: RTCPeerConnection;
   audioEl: HTMLAudioElement;
+  boostGain: GainNode | null;
+  boostSource: MediaStreamAudioSourceNode | null;
   audioSender: RTCRtpSender | null;
   cameraSender: RTCRtpSender | null;
   screenSender: RTCRtpSender | null;
@@ -88,7 +91,11 @@ interface IceCandidateDoc {
   sdpMLineIndex: number;
 }
 
-export function useVoiceChannel(user: User | null) {
+export function useVoiceChannel(
+  user: User | null,
+  userProfile?: UserProfile | null,
+  peerVolumes: Record<string, number> = {}
+) {
   const [activeVoice, setActiveVoice] = useState<ActiveVoiceSession | null>(null);
   const [joiningChannelId, setJoiningChannelId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
@@ -96,6 +103,7 @@ export function useVoiceChannel(user: User | null) {
   const [serverMuted, setServerMuted] = useState(false);
   const [serverDeafened, setServerDeafened] = useState(false);
   const [isCameraOn, setIsCameraOn] = useState(false);
+  const [cameraFacingMode, setCameraFacingMode] = useState<'user' | 'environment'>('user');
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [localCameraStream, setLocalCameraStream] = useState<MediaStream | null>(null);
   const [localScreenStream, setLocalScreenStream] = useState<MediaStream | null>(null);
@@ -105,9 +113,12 @@ export function useVoiceChannel(user: User | null) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const activeVoiceRef = useRef<ActiveVoiceSession | null>(null);
+  const userProfileRef = useRef<UserProfile | null | undefined>(userProfile);
+  const peerVolumesRef = useRef<Record<string, number>>(peerVolumes);
   const localAudioStreamRef = useRef<MediaStream | null>(null);
   const localCameraStreamRef = useRef<MediaStream | null>(null);
   const localScreenStreamRef = useRef<MediaStream | null>(null);
+  const cameraFacingModeRef = useRef<'user' | 'environment'>('user');
   const peersRef = useRef<Map<string, PeerState>>(new Map());
   const participantsUnsubRef = useRef<Unsubscribe | null>(null);
   const memberModUnsubRef = useRef<Unsubscribe | null>(null);
@@ -126,6 +137,25 @@ export function useVoiceChannel(user: User | null) {
   const serverMutedRef = useRef(false);
   const serverDeafenedRef = useRef(false);
   const wasMutedBeforeDeafenRef = useRef(false);
+  const hasSeenSelfParticipantRef = useRef(false);
+  const handledMoveNonceRef = useRef<string>('');
+  const soundboardAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    userProfileRef.current = userProfile;
+  }, [userProfile]);
+
+  useEffect(() => {
+    peerVolumesRef.current = peerVolumes;
+    const effectiveDeafened = isDeafenedRef.current || serverDeafenedRef.current;
+    peersRef.current.forEach((peer, peerUid) => {
+      const vol = peerVolumes[peerUid] ?? 100;
+      peer.audioEl.volume = Math.max(0, Math.min(1, vol / 100));
+      if (peer.boostGain) {
+        peer.boostGain.gain.value = effectiveDeafened || vol <= 100 ? 0 : (vol - 100) / 100;
+      }
+    });
+  }, [peerVolumes]);
 
   const clearError = useCallback(() => setErrorMessage(null), []);
 
@@ -141,46 +171,63 @@ export function useVoiceChannel(user: User | null) {
       track.enabled = !effectiveMuted;
     });
 
-    peersRef.current.forEach((peer) => {
+    peersRef.current.forEach((peer, peerUid) => {
+      const vol = peerVolumesRef.current[peerUid] ?? 100;
       peer.audioEl.muted = effectiveDeafened;
+      peer.audioEl.volume = Math.max(0, Math.min(1, vol / 100));
+      if (peer.boostGain) {
+        peer.boostGain.gain.value = effectiveDeafened || vol <= 100 ? 0 : (vol - 100) / 100;
+      }
     });
   }, []);
 
-  const attachAudioAnalyser = useCallback((uid: string, stream: MediaStream) => {
+  const ensureAudioContext = useCallback((): AudioContext | null => {
     try {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
+      if (!AudioCtx) return null;
       if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
         audioCtxRef.current = new AudioCtx();
       }
-      const ctx = audioCtxRef.current;
-      if (ctx.state === 'suspended') {
-        ctx.resume().catch(() => {});
+      if (audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
       }
-
-      const prev = analysersRef.current.get(uid);
-      if (prev) {
-        try {
-          prev.source.disconnect();
-        } catch {
-          // Ignore disconnect errors
-        }
-      }
-
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.6;
-      source.connect(analyser);
-
-      const data = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-      analysersRef.current.set(uid, { analyser, source, data });
+      return audioCtxRef.current;
     } catch {
-      // Ignore Web Audio setup failures on unsupported browsers
+      return null;
     }
   }, []);
+
+  const attachAudioAnalyser = useCallback(
+    (uid: string, stream: MediaStream) => {
+      try {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        const prev = analysersRef.current.get(uid);
+        if (prev) {
+          try {
+            prev.source.disconnect();
+          } catch {
+            // Ignore disconnect errors
+          }
+        }
+
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.6;
+        source.connect(analyser);
+
+        const data = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+        analysersRef.current.set(uid, { analyser, source, data });
+      } catch {
+        // Ignore Web Audio setup failures on unsupported browsers
+      }
+    },
+    [ensureAudioContext]
+  );
 
   const detachAudioAnalyser = useCallback((uid: string) => {
     const entry = analysersRef.current.get(uid);
@@ -209,6 +256,12 @@ export function useVoiceChannel(user: User | null) {
         } catch {
           // Ignore
         }
+      }
+      try {
+        peer.boostSource?.disconnect();
+        peer.boostGain?.disconnect();
+      } catch {
+        // Ignore
       }
       try {
         peer.pc.close();
@@ -279,6 +332,16 @@ export function useVoiceChannel(user: User | null) {
       memberModUnsubRef.current = null;
     }
 
+    if (soundboardAudioRef.current) {
+      try {
+        soundboardAudioRef.current.pause();
+        soundboardAudioRef.current.src = '';
+      } catch {
+        // Ignore
+      }
+      soundboardAudioRef.current = null;
+    }
+
     Array.from(peersRef.current.keys()).forEach((peerUid) => closePeer(peerUid));
 
     if (user) {
@@ -299,6 +362,7 @@ export function useVoiceChannel(user: User | null) {
     }
 
     lastLocalSpeakingRef.current = false;
+    hasSeenSelfParticipantRef.current = false;
     setParticipants([]);
     setSpeakingMap({});
     setRemoteMediaMap({});
@@ -370,11 +434,16 @@ export function useVoiceChannel(user: User | null) {
       const audioEl = document.createElement('audio');
       audioEl.autoplay = true;
       audioEl.setAttribute('playsinline', 'true');
-      audioEl.muted = isDeafenedRef.current || serverDeafenedRef.current;
+      const initialVol = peerVolumesRef.current[peerUid] ?? 100;
+      const effectiveDeafened = isDeafenedRef.current || serverDeafenedRef.current;
+      audioEl.muted = effectiveDeafened;
+      audioEl.volume = Math.max(0, Math.min(1, initialVol / 100));
 
       const state: PeerState = {
         pc,
         audioEl,
+        boostGain: null,
+        boostSource: null,
         audioSender: null,
         cameraSender: null,
         screenSender: null,
@@ -420,9 +489,31 @@ export function useVoiceChannel(user: User | null) {
       pc.ontrack = (event) => {
         if (event.track.kind === 'audio') {
           const remoteAudioStream = event.streams[0] || new MediaStream([event.track]);
+          const vol = peerVolumesRef.current[peerUid] ?? 100;
+          const deaf = isDeafenedRef.current || serverDeafenedRef.current;
           audioEl.srcObject = remoteAudioStream;
-          audioEl.muted = isDeafenedRef.current || serverDeafenedRef.current;
+          audioEl.muted = deaf;
+          audioEl.volume = Math.max(0, Math.min(1, vol / 100));
           audioEl.play().catch(() => {});
+
+          // Optional GainNode boost above 100% up to 200%
+          const ctx = ensureAudioContext();
+          if (ctx) {
+            try {
+              state.boostSource?.disconnect();
+              state.boostGain?.disconnect();
+              const boostSource = ctx.createMediaStreamSource(remoteAudioStream);
+              const boostGain = ctx.createGain();
+              boostGain.gain.value = deaf || vol <= 100 ? 0 : (vol - 100) / 100;
+              boostSource.connect(boostGain);
+              boostGain.connect(ctx.destination);
+              state.boostSource = boostSource;
+              state.boostGain = boostGain;
+            } catch {
+              // Ignore boost setup failure
+            }
+          }
+
           attachAudioAnalyser(peerUid, remoteAudioStream);
         } else if (event.track.kind === 'video') {
           bindRemoteVideoTracks();
@@ -500,7 +591,6 @@ export function useVoiceChannel(user: User | null) {
         const callId = generateShortId('call', 8);
         state.currentCallId = callId;
 
-        // Deterministic 3-transceiver order: [0] mic audio, [1] camera video, [2] screen video
         const micTrack = localAudioStreamRef.current.getAudioTracks()[0];
         if (micTrack) {
           state.audioSender = pc.addTrack(micTrack, localAudioStreamRef.current);
@@ -638,7 +728,7 @@ export function useVoiceChannel(user: User | null) {
         );
       }
     },
-    [attachAudioAnalyser]
+    [attachAudioAnalyser, ensureAudioContext]
   );
 
   const joinChannel = useCallback(
@@ -688,12 +778,15 @@ export function useVoiceChannel(user: User | null) {
             const mData = memberSnap.data() as ServerMember;
             initialServerMuted = Boolean(mData.serverMuted);
             initialServerDeafened = Boolean(mData.serverDeafened);
+            if (mData.pendingVoiceMoveNonce) {
+              handledMoveNonceRef.current = mData.pendingVoiceMoveNonce;
+              clearPendingVoiceMove({ serverId: session.serverId, uid: user.uid }).catch(() => {});
+            }
           }
         } catch {
           // Ignore and default to false
         }
 
-        // Request microphone permission ONLY when joining
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           setErrorMessage('المتصفح لا يدعم الوصول إلى المايكروفون.');
           return;
@@ -724,6 +817,7 @@ export function useVoiceChannel(user: User | null) {
         isMutedRef.current = initialServerMuted || initialServerDeafened;
         isDeafenedRef.current = initialServerDeafened;
         wasMutedBeforeDeafenRef.current = false;
+        hasSeenSelfParticipantRef.current = false;
 
         setServerMuted(initialServerMuted);
         setServerDeafened(initialServerDeafened);
@@ -731,8 +825,8 @@ export function useVoiceChannel(user: User | null) {
         setIsDeafened(isDeafenedRef.current);
         syncAudioHardwareState();
 
-        const displayName = safeDisplayName(user);
-        const photoURL = safePhotoURL(user);
+        const displayName = safeDisplayName(user, userProfileRef.current);
+        const photoURL = safePhotoURL(user, userProfileRef.current);
         const myParticipantRef = doc(participantsCol, user.uid);
 
         try {
@@ -760,16 +854,40 @@ export function useVoiceChannel(user: User | null) {
 
         attachAudioAnalyser(user.uid, stream);
 
-        // Subscribe to server member moderation state in real time
+        // Subscribe to server member moderation + voice move directives in real time
         memberModUnsubRef.current = onSnapshot(
           doc(db, 'servers', session.serverId, 'members', user.uid),
           (memberSnap) => {
             if (!memberSnap.exists()) {
-              // Kicked or banned while in voice
               leaveChannel();
               return;
             }
             const mData = memberSnap.data() as ServerMember;
+
+            // Check owner voice-channel move directive
+            if (
+              mData.pendingVoiceMoveNonce &&
+              mData.pendingVoiceMoveChannelId &&
+              mData.pendingVoiceMoveNonce !== handledMoveNonceRef.current
+            ) {
+              handledMoveNonceRef.current = mData.pendingVoiceMoveNonce;
+              const destChannelId = mData.pendingVoiceMoveChannelId;
+              const destChannelName = mData.pendingVoiceMoveChannelName || 'قناة صوتية';
+              clearPendingVoiceMove({ serverId: session.serverId, uid: user.uid }).catch(() => {});
+
+              if (destChannelId !== activeVoiceRef.current?.channelId) {
+                setTimeout(() => {
+                  setErrorMessage(`قام مالك السيرفر بنقلك إلى قناة "${destChannelName}".`);
+                  joinChannel({
+                    serverId: session.serverId,
+                    channelId: destChannelId,
+                    channelName: destChannelName,
+                  });
+                }, 0);
+                return;
+              }
+            }
+
             const nextServerMuted = Boolean(mData.serverMuted);
             const nextServerDeafened = Boolean(mData.serverDeafened);
             const changed =
@@ -793,7 +911,6 @@ export function useVoiceChannel(user: User | null) {
                 setIsMuted(true);
                 setErrorMessage('قام مالك السيرفر بكتم المايكروفون الخاص بك.');
               } else {
-                // Moderation lifted by owner
                 isDeafenedRef.current = false;
                 isMutedRef.current = false;
                 setIsDeafened(false);
@@ -808,7 +925,6 @@ export function useVoiceChannel(user: User | null) {
             }
           },
           () => {
-            // If permission lost (kicked/banned), exit voice cleanly
             leaveChannel();
           }
         );
@@ -862,6 +978,18 @@ export function useVoiceChannel(user: User | null) {
           participantsCol,
           (snapshot) => {
             const list = snapshot.docs.map((d) => d.data() as VoiceParticipant);
+            const selfPresent = list.some((p) => p.uid === user.uid);
+            if (selfPresent) {
+              hasSeenSelfParticipantRef.current = true;
+            } else if (hasSeenSelfParticipantRef.current && activeVoiceRef.current?.channelId === session.channelId) {
+              // Owner disconnected us from the voice channel cleanly
+              setTimeout(() => {
+                setErrorMessage('تم فصلك من القناة الصوتية بواسطة مالك السيرفر.');
+                leaveChannel();
+              }, 0);
+              return;
+            }
+
             setParticipants(list);
 
             const activeUids = new Set(list.map((p) => p.uid));
@@ -898,7 +1026,6 @@ export function useVoiceChannel(user: User | null) {
       return;
     }
 
-    // If user is currently deafened and taps unmute, automatically un-deafen too
     if (isDeafenedRef.current) {
       isDeafenedRef.current = false;
       setIsDeafened(false);
@@ -1005,7 +1132,7 @@ export function useVoiceChannel(user: User | null) {
         video: {
           width: { ideal: 1280 },
           height: { ideal: 720 },
-          facingMode: 'user',
+          facingMode: cameraFacingModeRef.current,
         },
         audio: false,
       });
@@ -1042,6 +1169,85 @@ export function useVoiceChannel(user: User | null) {
     });
 
     await updateDoc(myParticipantRef, { isCameraOn: true }).catch(() => {});
+  }, [stopCameraTracks, user]);
+
+  const switchCamera = useCallback(async () => {
+    const session = activeVoiceRef.current;
+    if (!session || !user || !localCameraStreamRef.current) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+
+    const nextMode: 'user' | 'environment' =
+      cameraFacingModeRef.current === 'user' ? 'environment' : 'user';
+
+    // Stop current camera tracks before opening opposite camera (required on Android/iOS)
+    localCameraStreamRef.current.getTracks().forEach((t) => t.stop());
+
+    let nextStream: MediaStream | null = null;
+    try {
+      nextStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          facingMode: { exact: nextMode },
+        },
+        audio: false,
+      });
+    } catch {
+      try {
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            facingMode: nextMode,
+          },
+          audio: false,
+        });
+      } catch {
+        setErrorMessage('لا تتوفر كاميرا أخرى للتبديل على هذا الجهاز.');
+        // Restore previous camera cleanly
+        try {
+          nextStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: cameraFacingModeRef.current },
+            audio: false,
+          });
+        } catch {
+          stopCameraTracks();
+          return;
+        }
+      }
+    }
+
+    if (!nextStream) return;
+    const camTrack = nextStream.getVideoTracks()[0];
+    if (!camTrack) {
+      nextStream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+
+    const myParticipantRef = doc(
+      db,
+      'servers',
+      session.serverId,
+      'channels',
+      session.channelId,
+      'voiceParticipants',
+      user.uid
+    );
+    camTrack.onended = () => {
+      stopCameraTracks();
+      if (activeVoiceRef.current) {
+        updateDoc(myParticipantRef, { isCameraOn: false }).catch(() => {});
+      }
+    };
+
+    cameraFacingModeRef.current = nextMode;
+    setCameraFacingMode(nextMode);
+    localCameraStreamRef.current = nextStream;
+    setLocalCameraStream(nextStream);
+
+    peersRef.current.forEach((peer) => {
+      peer.cameraSender?.replaceTrack(camTrack).catch(() => {});
+    });
   }, [stopCameraTracks, user]);
 
   const toggleScreenShare = useCallback(async () => {
@@ -1109,6 +1315,70 @@ export function useVoiceChannel(user: User | null) {
     await updateDoc(myParticipantRef, { isScreenSharing: true }).catch(() => {});
   }, [stopScreenTracks, user]);
 
+  const playSoundInVoice = useCallback(
+    async (audioDataUrl: string) => {
+      if (soundboardAudioRef.current) {
+        try {
+          soundboardAudioRef.current.pause();
+          soundboardAudioRef.current.src = '';
+        } catch {
+          // Ignore
+        }
+      }
+
+      const audio = new Audio(audioDataUrl);
+      soundboardAudioRef.current = audio;
+
+      // Play locally unless deafened
+      audio.muted = isDeafenedRef.current || serverDeafenedRef.current;
+      audio.volume = 0.85;
+
+      const ctx = ensureAudioContext();
+      const rawMicTrack = localAudioStreamRef.current?.getAudioTracks()[0] ?? null;
+
+      if (ctx && activeVoiceRef.current && peersRef.current.size > 0) {
+        try {
+          const dest = ctx.createMediaStreamDestination();
+          if (rawMicTrack && localAudioStreamRef.current) {
+            const micSource = ctx.createMediaStreamSource(localAudioStreamRef.current);
+            micSource.connect(dest);
+          }
+
+          const resp = await fetch(audioDataUrl);
+          const buf = await resp.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(buf);
+          const clipSource = ctx.createBufferSource();
+          clipSource.buffer = decoded;
+          clipSource.connect(dest);
+
+          const mixedTrack = dest.stream.getAudioTracks()[0];
+          if (mixedTrack) {
+            peersRef.current.forEach((peer) => {
+              peer.audioSender?.replaceTrack(mixedTrack).catch(() => {});
+            });
+          }
+
+          clipSource.onended = () => {
+            if (rawMicTrack) {
+              peersRef.current.forEach((peer) => {
+                peer.audioSender?.replaceTrack(rawMicTrack).catch(() => {});
+              });
+            }
+          };
+
+          clipSource.start(0);
+          audio.play().catch(() => {});
+          return;
+        } catch {
+          // Fallback to simple local playback
+        }
+      }
+
+      audio.play().catch(() => {});
+    },
+    [ensureAudioContext]
+  );
+
   // Leave automatically if user signs out
   useEffect(() => {
     if (!user && activeVoiceRef.current) {
@@ -1149,6 +1419,7 @@ export function useVoiceChannel(user: User | null) {
     serverMuted,
     serverDeafened,
     isCameraOn,
+    cameraFacingMode,
     isScreenSharing,
     localCameraStream,
     localScreenStream,
@@ -1162,6 +1433,8 @@ export function useVoiceChannel(user: User | null) {
     toggleMute,
     toggleDeafen,
     toggleCamera,
+    switchCamera,
     toggleScreenShare,
+    playSoundInVoice,
   };
 }
