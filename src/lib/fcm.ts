@@ -2,14 +2,35 @@ import { getApp } from 'firebase/app';
 import { getMessaging, getToken, isSupported, onMessage, type MessagePayload } from 'firebase/messaging';
 import { saveFcmToken } from './chatService';
 
+const FCM_SW_URL = '/firebase-messaging-sw.js';
+const FCM_SW_SCOPE = '/firebase-cloud-messaging-push-scope';
+
 let fcmRegPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 
 export async function ensureMessagingServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
   if (!fcmRegPromise) {
-    fcmRegPromise = navigator.serviceWorker
-      .register('/firebase-messaging-sw.js', { scope: '/' })
-      .catch(() => null);
+    fcmRegPromise = (async () => {
+      try {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(
+          registrations
+            .filter((reg) => {
+              const scriptUrl =
+                reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
+              return (
+                scriptUrl.includes('firebase-messaging-sw.js') &&
+                !reg.scope.endsWith(FCM_SW_SCOPE) &&
+                !reg.scope.endsWith(`${FCM_SW_SCOPE}/`)
+              );
+            })
+            .map((reg) => reg.unregister().catch(() => false))
+        );
+        return await navigator.serviceWorker.register(FCM_SW_URL, { scope: FCM_SW_SCOPE });
+      } catch {
+        return null;
+      }
+    })();
   }
   return fcmRegPromise;
 }

@@ -761,6 +761,7 @@ export default function App() {
   const initializedNotifsRef = useRef(false);
   const seenNotifIdsRef = useRef<Set<string>>(new Set());
   const notifiedCallIdsRef = useRef<Set<string>>(new Set());
+  const fetchedCallerProfileUidsRef = useRef<Set<string>>(new Set());
 
   const viewModeRef = useRef(viewMode);
   const selectedServerIdRef = useRef(selectedServerId);
@@ -915,6 +916,7 @@ export default function App() {
         initializedNotifsRef.current = false;
         seenNotifIdsRef.current.clear();
         notifiedCallIdsRef.current.clear();
+        fetchedCallerProfileUidsRef.current.clear();
         prevChannelCountsRef.current = {};
       }
     });
@@ -1234,8 +1236,10 @@ export default function App() {
   // Register FCM messaging service worker & foreground listener (no permission popup on boot)
   useEffect(() => {
     if (!authReady || !user) return;
+    let cancelled = false;
     let unsubFg = () => {};
     ensureMessagingServiceWorker().then(() => {
+      if (cancelled) return;
       if (typeof Notification !== 'undefined') {
         setPushPermission(Notification.permission);
         if (Notification.permission === 'granted') {
@@ -1257,18 +1261,34 @@ export default function App() {
         });
       }
     }).then((unsub) => {
-      unsubFg = unsub;
+      if (cancelled) {
+        unsub();
+      } else {
+        unsubFg = unsub;
+      }
     });
+
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'OPEN_CALL' && typeof event.data.callId === 'string' && event.data.callId) {
+        setPendingCallId(event.data.callId);
+      }
+    };
+    const swContainer = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+    swContainer?.addEventListener('message', onSwMessage);
+
     return () => {
+      cancelled = true;
       unsubFg();
+      swContainer?.removeEventListener('message', onSwMessage);
     };
   }, [authReady, user, notify]);
 
-  // Maintain user online presence heartbeat
+  // Maintain user online presence heartbeat (only marks offline on unmount/signout/pagehide)
   useEffect(() => {
     if (!authReady || !user) return;
-    const activeSrv = viewMode === 'servers' ? selectedServerId || undefined : undefined;
-    setUserPresence({ uid: user.uid, online: true, activeServerId: activeSrv });
+    const currentServer =
+      viewModeRef.current === 'servers' ? selectedServerIdRef.current || undefined : undefined;
+    setUserPresence({ uid: user.uid, online: true, activeServerId: currentServer });
     const interval = window.setInterval(() => {
       if (document.visibilityState !== 'hidden') {
         setUserPresence({
@@ -1300,6 +1320,13 @@ export default function App() {
       window.removeEventListener('pagehide', onPageHide);
       setUserPresence({ uid: user.uid, online: false });
     };
+  }, [authReady, user]);
+
+  // Sync activeServerId in presence without setting online:false on tab switches
+  useEffect(() => {
+    if (!authReady || !user) return;
+    const activeSrv = viewMode === 'servers' ? selectedServerId || undefined : undefined;
+    setUserPresence({ uid: user.uid, online: true, activeServerId: activeSrv });
   }, [authReady, user, viewMode, selectedServerId]);
 
   // Listen to online presence of each friend
@@ -1375,10 +1402,11 @@ export default function App() {
       new Set(
         activePrivateCalls
           .map((c) => c.creatorId)
-          .filter((uid) => uid !== user.uid && !incomingCallerProfiles[uid])
+          .filter((uid) => uid !== user.uid && !fetchedCallerProfileUidsRef.current.has(uid))
       )
     );
     if (missingCreatorIds.length === 0) return;
+    missingCreatorIds.forEach((uid) => fetchedCallerProfileUidsRef.current.add(uid));
 
     let cancelled = false;
     Promise.all(
@@ -1403,7 +1431,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, user, activePrivateCalls, incomingCallerProfiles]);
+  }, [authReady, user, activePrivateCalls]);
 
   // Listen to channels of ALL non-kicked joined servers (for instant unread counts & alerts)
   const activeMembershipsKey = useMemo(
@@ -1533,7 +1561,9 @@ export default function App() {
             if (!p.updatedAt) return true;
             return now - p.updatedAt.toMillis() < APP_LIMITS.PRESENCE_STALE_MS;
           }).length;
-          setServerActiveCounts((prev) => ({ ...prev, [m.serverId]: count }));
+          setServerActiveCounts((prev) =>
+            prev[m.serverId] === count ? prev : { ...prev, [m.serverId]: count }
+          );
         },
         () => {}
       )
@@ -1640,16 +1670,26 @@ export default function App() {
     [channels]
   );
 
+  const voiceChannelIdsKey = useMemo(
+    () =>
+      voiceChannels
+        .map((v) => v.id)
+        .sort()
+        .join(','),
+    [voiceChannels]
+  );
+
   // Listen to active voice participants for every voice channel in the selected server
   useEffect(() => {
-    if (!authReady || !user || !isSelectedServerActive || !selectedServerId || voiceChannels.length === 0) {
+    if (!authReady || !user || !isSelectedServerActive || !selectedServerId || !voiceChannelIdsKey) {
       setVoiceParticipantsByChannel({});
       return;
     }
 
-    const unsubs = voiceChannels.map((vc) => {
+    const ids = voiceChannelIdsKey.split(',').filter(Boolean);
+    const unsubs = ids.map((vcId) => {
       const q = query(
-        collection(db, 'servers', selectedServerId, 'channels', vc.id, 'voiceParticipants'),
+        collection(db, 'servers', selectedServerId, 'channels', vcId, 'voiceParticipants'),
         orderBy('joinedAt', 'asc')
       );
       return onSnapshot(
@@ -1658,7 +1698,7 @@ export default function App() {
           const list = snapshot.docs.map((d) => d.data() as VoiceParticipant);
           setVoiceParticipantsByChannel((prev) => ({
             ...prev,
-            [vc.id]: list,
+            [vcId]: list,
           }));
         },
         () => {}
@@ -1668,7 +1708,7 @@ export default function App() {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, user, isSelectedServerActive, selectedServerId, voiceChannels]);
+  }, [authReady, user, isSelectedServerActive, selectedServerId, voiceChannelIdsKey]);
 
   // Listen to members of active server
   useEffect(() => {
