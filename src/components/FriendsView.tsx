@@ -8,6 +8,7 @@ import {
   Link2,
   MessageSquare,
   Music,
+  Phone,
   SendHorizontal,
   Sparkles,
   Trash2,
@@ -47,6 +48,7 @@ interface FriendsSidebarProps {
   onAcceptRequest: (req: FriendRequest) => Promise<void>;
   onDeclineOrCancelRequest: (requestId: string) => Promise<void>;
   onInviteFriend: (friend: UserFriend) => void;
+  onCallFriend: (friend: UserFriend) => void;
   onBlockFriend: (friend: UserFriend) => void;
   onRemoveFriend: (friend: UserFriend) => void;
   onNotifyToast: (msg: string) => void;
@@ -67,6 +69,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
   onAcceptRequest,
   onDeclineOrCancelRequest,
   onInviteFriend,
+  onCallFriend,
   onBlockFriend,
   onRemoveFriend,
   onNotifyToast,
@@ -285,6 +288,17 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                   )}
 
                   <div className="flex items-center gap-0.5 shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
+                    {!isBlocked && (
+                      <button
+                        type="button"
+                        onClick={() => onCallFriend(friend)}
+                        title="مكالمة خاصة (1 ضد 1)"
+                        aria-label={`اتصال خاص بـ ${friend.displayName}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15 cursor-pointer"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onInviteFriend(friend)}
@@ -415,6 +429,7 @@ interface DirectMessagePaneProps {
   sounds: SoundClip[];
   onToggleMuteDm: () => void;
   onInviteFriend: (friend: UserFriend) => void;
+  onCallFriend: (friend: UserFriend) => void;
   onBlockFriend: (friend: UserFriend) => void;
   onUnblockFriend: (friendUid: string) => void;
   onSendMessage: (payload: {
@@ -440,6 +455,7 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
   sounds,
   onToggleMuteDm,
   onInviteFriend,
+  onCallFriend,
   onBlockFriend,
   onUnblockFriend,
   onSendMessage,
@@ -532,6 +548,18 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
             >
               <Ban className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">حظر</span>
+            </button>
+          )}
+
+          {!isFriendBlocked && (
+            <button
+              type="button"
+              onClick={() => onCallFriend(friend)}
+              title="بدء مكالمة خاصة (1 ضد 1)"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+            >
+              <Phone className="h-3.5 w-3.5" />
+              <span>اتصال خاص</span>
             </button>
           )}
 

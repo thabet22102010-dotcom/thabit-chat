@@ -1271,7 +1271,7 @@ export function useVoiceChannel(
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-      setErrorMessage('المتصفح لا يدعم مشاركة الشاشة.');
+      setErrorMessage('المتصفح أو التطبيق الحالي لا يدعم مشاركة الشاشة على هذا الجهاز.');
       return;
     }
 
@@ -1285,10 +1285,25 @@ export function useVoiceChannel(
       });
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
-      if (name !== 'AbortError') {
-        setErrorMessage('تم إلغاء مشاركة الشاشة أو رفض الإذن من المتصفح.');
+      if (name === 'OverconstrainedError' || name === 'TypeError') {
+        try {
+          screenStream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: false,
+          });
+        } catch (fallbackErr) {
+          const fbName = fallbackErr instanceof Error ? fallbackErr.name : '';
+          if (fbName !== 'AbortError') {
+            setErrorMessage('تم إلغاء مشاركة الشاشة أو رفض الإذن من المتصفح.');
+          }
+          return;
+        }
+      } else {
+        if (name !== 'AbortError') {
+          setErrorMessage('تم إلغاء مشاركة الشاشة أو رفض الإذن من المتصفح.');
+        }
+        return;
       }
-      return;
     }
 
     const screenTrack = screenStream.getVideoTracks()[0];

@@ -249,7 +249,7 @@
         },
         "role": {
           "type": "string",
-          "enum": ["owner", "member"]
+          "enum": ["owner", "vip", "member"]
         },
         "kicked": {
           "type": "boolean"
@@ -485,7 +485,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["friend_request", "server_invite", "dm_message"]
+          "enum": ["friend_request", "server_invite", "dm_message", "call_invite"]
         },
         "title": {
           "type": "string",
@@ -540,6 +540,12 @@
           "type": "string",
           "minLength": 3,
           "maxLength": 260,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "read": {
@@ -621,6 +627,11 @@
           "minLength": 7,
           "maxLength": 7,
           "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "coverImage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 450000
         },
         "ownerId": {
           "type": "string",
@@ -704,7 +715,7 @@
         },
         "role": {
           "type": "string",
-          "enum": ["owner", "member"]
+          "enum": ["owner", "vip", "member"]
         },
         "inviteCode": {
           "type": "string",
@@ -1071,6 +1082,39 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["code", "serverId", "serverName", "serverIconColor", "createdBy", "active", "createdAt"]
+    },
+    "PrivateCall": {
+      "title": "PrivateCall",
+      "description": "Direct 1-on-1 call outside servers that automatically expands into a Mini-Community ('مجتمع صغير') when 3+ participants are invited.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "isMiniCommunity": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["active", "ended"]
+        },
+        "invitedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "title", "isMiniCommunity", "status", "invitedUids", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1173,6 +1217,22 @@
     "/invites/{inviteCode}": {
       "schema": { "$ref": "#/entities/Invite" },
       "description": "Single-document lookup by unguessable invite code."
+    },
+    "/privateCalls/{callId}": {
+      "schema": { "$ref": "#/entities/PrivateCall" },
+      "description": "Private 1-on-1 call or Mini-Community group call outside servers."
+    },
+    "/privateCalls/{callId}/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/VoiceParticipant" },
+      "description": "Active participants inside a private call or mini-community."
+    },
+    "/privateCalls/{callId}/signals/{roomId}": {
+      "schema": { "$ref": "#/entities/VoiceSignal" },
+      "description": "WebRTC SDP signaling room for a private call or mini-community."
+    },
+    "/privateCalls/{callId}/signals/{roomId}/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/IceCandidate" },
+      "description": "WebRTC ICE candidates for a private call or mini-community."
     }
   }
 }

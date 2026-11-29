@@ -17,6 +17,7 @@ export const VALIDATION_LIMITS = {
   MEDIA_LINK_TITLE_MAX_LEN: 120,
   MAX_MUSIC_QUEUE: 20,
   SERVER_NAME_MAX_LEN: 60,
+  SERVER_COVER_MAX_LEN: 450000,
   CHANNEL_NAME_MAX_LEN: 50,
   CHANNEL_DESC_MAX_LEN: 200,
   MESSAGE_TEXT_MAX_LEN: 2000,
@@ -24,6 +25,8 @@ export const VALIDATION_LIMITS = {
   INVITE_CODE_MIN_LEN: 6,
   INVITE_CODE_MAX_LEN: 32,
   MAX_VOICE_PARTICIPANTS: 5,
+  MAX_PRIVATE_CALL_PARTICIPANTS: 8,
+  PRIVATE_CALL_TITLE_MAX_LEN: 60,
   MAX_SERVER_MEMBERS: 50,
   MAX_SERVER_SOUNDS: 50,
   MAX_USER_MEMES: 30,
@@ -102,9 +105,9 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
   },
 ];
 
-export type MemberRole = 'owner' | 'member';
+export type MemberRole = 'owner' | 'vip' | 'member';
 export type ChannelType = 'text' | 'voice';
-export type NotificationType = 'friend_request' | 'server_invite' | 'dm_message';
+export type NotificationType = 'friend_request' | 'server_invite' | 'dm_message' | 'call_invite';
 export type BlockCategory = 'user' | 'friend';
 
 export interface UserProfile {
@@ -249,6 +252,7 @@ export interface UserNotification {
   serverIconColor?: string;
   inviteCode?: string;
   dmId?: string;
+  callId?: string;
   read: boolean;
   createdAt: Timestamp | null;
 }
@@ -286,11 +290,23 @@ export interface ChatServer {
   id: string;
   name: string;
   iconColor: string;
+  coverImage?: string;
   ownerId: string;
   defaultInviteCode: string;
   maxMembers?: number;
   maxSounds?: number;
   createdAt: Timestamp | null;
+}
+
+export interface PrivateCall {
+  id: string;
+  creatorId: string;
+  title: string;
+  isMiniCommunity: boolean;
+  status: 'active' | 'ended';
+  invitedUids: string[];
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
 }
 
 export interface ServerBan {

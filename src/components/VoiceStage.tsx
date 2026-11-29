@@ -29,7 +29,7 @@ interface StreamVideoProps {
   className?: string;
 }
 
-const StreamVideo: React.FC<StreamVideoProps> = ({
+export const StreamVideo: React.FC<StreamVideoProps> = ({
   stream,
   mirrored = false,
   className = '',
@@ -42,9 +42,26 @@ const StreamVideo: React.FC<StreamVideoProps> = ({
     if (el.srcObject !== stream) {
       el.srcObject = stream;
     }
-    if (stream) {
+    if (!stream) return;
+
+    const tryPlay = () => {
       el.play().catch(() => {});
-    }
+    };
+    tryPlay();
+
+    const videoTracks = stream.getVideoTracks();
+    const handleUnmute = () => tryPlay();
+    videoTracks.forEach((t) => {
+      t.addEventListener('unmute', handleUnmute);
+    });
+    stream.addEventListener('addtrack', handleUnmute);
+
+    return () => {
+      videoTracks.forEach((t) => {
+        t.removeEventListener('unmute', handleUnmute);
+      });
+      stream.removeEventListener('addtrack', handleUnmute);
+    };
   }, [stream]);
 
   return (
@@ -276,7 +293,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
           <button
             type="button"
             onClick={onToggleScreenShare}
-            title={isScreenSharing ? 'إيقاف مشاركة الشاشة' : 'مشاركة الشاشة'}
+            title={isScreenSharing ? 'إيقاف مشاركة الشاشة' : 'بث شاشة الهاتف أو الكمبيوتر'}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               isScreenSharing
                 ? 'bg-emerald-600 text-white hover:bg-emerald-500'
@@ -284,8 +301,8 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             }`}
           >
             {isScreenSharing ? <Monitor className="h-3.5 w-3.5" /> : <MonitorOff className="h-3.5 w-3.5" />}
-            <span className="hidden sm:inline">
-              {isScreenSharing ? 'إيقاف المشاركة' : 'مشاركة الشاشة'}
+            <span>
+              {isScreenSharing ? 'إيقاف البث' : 'بث الشاشة'}
             </span>
           </button>
 

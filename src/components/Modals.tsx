@@ -4,20 +4,25 @@ import {
   Ban,
   Check,
   Copy,
+  Crown,
   Hash,
   HeadphoneOff,
   Headphones,
+  Image,
   Link2,
   Mic,
   MicOff,
   Music,
+  Phone,
   PhoneOff,
   Play,
   Plus,
   RefreshCw,
   Settings,
   ShieldBan,
+  ShieldCheck,
   Sliders,
+  Sparkles,
   Trash2,
   Upload,
   UserMinus,
@@ -27,12 +32,13 @@ import {
 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { buildProfileLink } from '../lib/chatService';
-import { playAudioDataUrl, processSoundClipFile } from '../lib/mediaUtils';
+import { compressImageToDataUrl, playAudioDataUrl, processSoundClipFile } from '../lib/mediaUtils';
 import {
   SERVER_COLOR_PALETTE,
   VALIDATION_LIMITS,
   type ChannelType,
   type ChatServer,
+  type MemberRole,
   type ServerBan,
   type ServerInvite,
   type ServerMember,
@@ -532,6 +538,7 @@ export const ProfileCardModal: React.FC<{
   isFriend: boolean;
   isBlocked: boolean;
   onAddFriend: () => Promise<void>;
+  onStartPrivateCall?: () => Promise<void>;
   onBlock: () => Promise<void>;
   onUnblock: () => Promise<void>;
   onNotify: (msg: string) => void;
@@ -542,6 +549,7 @@ export const ProfileCardModal: React.FC<{
   isFriend,
   isBlocked,
   onAddFriend,
+  onStartPrivateCall,
   onBlock,
   onUnblock,
   onNotify,
@@ -639,6 +647,28 @@ export const ProfileCardModal: React.FC<{
               </button>
             )}
 
+            {!isBlocked && onStartPrivateCall && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await onStartPrivateCall();
+                    onClose();
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'تعذّر بدء المكالمة');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                <span>اتصال خاص</span>
+              </button>
+            )}
+
             {!isFriend && !isBlocked && (
               <button
                 type="button"
@@ -673,11 +703,14 @@ export const MemberActionModal: React.FC<{
   serverName: string;
   isSelf: boolean;
   isServerOwner: boolean;
+  currentUserRole?: MemberRole;
   localVolume: number;
   currentVoiceChannelId: string | null;
   voiceChannels: TextChannel[];
   onChangeLocalVolume: (volume: number) => void;
   onSaveLocalVolume: (volume: number) => Promise<void>;
+  onStartPrivateCall?: () => Promise<void>;
+  onToggleVip?: () => Promise<void>;
   onToggleServerMute?: () => Promise<void>;
   onToggleServerDeafen?: () => Promise<void>;
   onDisconnectFromVoice?: () => Promise<void>;
@@ -690,11 +723,14 @@ export const MemberActionModal: React.FC<{
   member,
   isSelf,
   isServerOwner,
+  currentUserRole = 'member',
   localVolume,
   currentVoiceChannelId,
   voiceChannels,
   onChangeLocalVolume,
   onSaveLocalVolume,
+  onStartPrivateCall,
+  onToggleVip,
   onToggleServerMute,
   onToggleServerDeafen,
   onDisconnectFromVoice,
@@ -714,7 +750,10 @@ export const MemberActionModal: React.FC<{
     setVolDraft(localVolume);
   }, [localVolume]);
 
-  const canModerateMember = isServerOwner && !isSelf && member.role !== 'owner';
+  const canModerateMember =
+    !isSelf &&
+    ((isServerOwner && member.role !== 'owner') ||
+      (currentUserRole === 'vip' && member.role === 'member'));
   const otherVoiceChannels = voiceChannels.filter((c) => c.id !== currentVoiceChannelId);
 
   return (
@@ -725,25 +764,99 @@ export const MemberActionModal: React.FC<{
           <div className="flex items-center gap-3 min-w-0">
             <Avatar src={member.photoURL} name={member.displayName} size="md" />
             <div className="min-w-0">
-              <p className="text-sm font-bold truncate">{member.displayName}</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-sm font-bold truncate">{member.displayName}</p>
+                {member.role === 'owner' && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                    <Crown className="h-3 w-3" />
+                    <span>المالك</span>
+                  </span>
+                )}
+                {member.role === 'vip' && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-violet-600/20 px-1.5 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-300 border border-violet-500/30">
+                    <Sparkles className="h-3 w-3" />
+                    <span>VIP</span>
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
                 <span>ID ثابت: {member.numericId || member.uid}</span>
               </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={async () => {
-              await navigator.clipboard.writeText(member.numericId || member.uid);
-              onNotify('تم نسخ آي دي العضو');
-            }}
-            title="نسخ آي دي العضو"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
-          >
-            <Copy className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!isSelf && onStartPrivateCall && (
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={async () => {
+                  setBusyAction(true);
+                  try {
+                    await onStartPrivateCall();
+                    onClose();
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'تعذّر بدء المكالمة الخاصة');
+                  } finally {
+                    setBusyAction(false);
+                  }
+                }}
+                title="اتصال خاص خارج السيرفر"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                <span>اتصال</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(member.numericId || member.uid);
+                onNotify('تم نسخ آي دي العضو');
+              }}
+              title="نسخ آي دي العضو"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
+
+        {/* Owner-Only VIP Role Assignment */}
+        {isServerOwner && !isSelf && member.role !== 'owner' && onToggleVip && (
+          <section className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>رتبة VIP (إدارة السيرفر)</span>
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                  يمتلك عضو VIP صلاحيات إدارة الأعضاء وكتمهم وطردهم وتعديل اسم وصورة غلاف السيرفر، ولا يمكنه حذف السيرفر أو مغادرته.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={async () => {
+                  setBusyAction(true);
+                  try {
+                    await onToggleVip();
+                  } finally {
+                    setBusyAction(false);
+                  }
+                }}
+                className={`rounded-xl px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                  member.role === 'vip'
+                    ? 'bg-slate-700 hover:bg-slate-600'
+                    : 'bg-violet-600 hover:bg-violet-500'
+                }`}
+              >
+                {member.role === 'vip' ? 'إزالة رتبة VIP' : 'منح رتبة VIP'}
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* Local Per-User Volume Control (0% to 200%) */}
         {!isSelf && (
@@ -799,11 +912,11 @@ export const MemberActionModal: React.FC<{
 
 
 
-        {/* Owner Voice & Server Moderation */}
+        {/* Owner / VIP Voice & Server Moderation */}
         {canModerateMember && (
           <section className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-3">
             <p className="text-xs font-bold text-amber-600 dark:text-amber-400">
-              صلاحيات مالك السيرفر
+              صلاحيات الإدارة (المالك / VIP)
             </p>
 
             <div className="grid grid-cols-2 gap-2">
@@ -956,14 +1069,21 @@ export const MemberActionModal: React.FC<{
   );
 };
 
-/* ---------------- Server Settings Modal (50 IDs, 50 Sounds, Bans) ---------------- */
+/* ---------------- Server Settings Modal (50 IDs, 50 Sounds, Bans, VIP, Cover) ---------------- */
 export const ServerSettingsModal: React.FC<{
   server: ChatServer;
   currentUid: string;
   isServerOwner: boolean;
+  isServerPrivileged: boolean;
   members: ServerMember[];
   serverSounds: SoundClip[];
   bans: ServerBan[];
+  onUpdateServerProfile: (data: {
+    name: string;
+    iconColor: string;
+    coverImage: string;
+  }) => Promise<void>;
+  onSetMemberRole?: (targetUid: string, role: 'vip' | 'member') => Promise<void>;
   onAddServerSound: (title: string, audioDataUrl: string, durationSec: number) => Promise<void>;
   onDeleteServerSound: (soundId: string) => Promise<void>;
   onUnban: (uid: string) => Promise<void>;
@@ -974,9 +1094,12 @@ export const ServerSettingsModal: React.FC<{
   server,
   currentUid,
   isServerOwner,
+  isServerPrivileged,
   members,
   serverSounds,
   bans,
+  onUpdateServerProfile,
+  onSetMemberRole,
   onAddServerSound,
   onDeleteServerSound,
   onUnban,
@@ -984,11 +1107,23 @@ export const ServerSettingsModal: React.FC<{
   onNotify,
   onClose,
 }) => {
-  const [tab, setTab] = useState<'members' | 'sounds' | 'bans'>('members');
+  const [tab, setTab] = useState<'members' | 'sounds' | 'bans' | 'customize'>('members');
   const [soundTitle, setSoundTitle] = useState('');
   const [soundData, setSoundData] = useState<{ audioDataUrl: string; durationSec: number } | null>(null);
   const [soundError, setSoundError] = useState<string | null>(null);
   const [uploadingSound, setUploadingSound] = useState(false);
+
+  const [serverNameDraft, setServerNameDraft] = useState(server.name);
+  const [serverColorDraft, setServerColorDraft] = useState(server.iconColor);
+  const [serverCoverDraft, setServerCoverDraft] = useState(server.coverImage || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [updatingRoleUid, setUpdatingRoleUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    setServerNameDraft(server.name);
+    setServerColorDraft(server.iconColor);
+    setServerCoverDraft(server.coverImage || '');
+  }, [server.name, server.iconColor, server.coverImage]);
 
   const handleSelectServerSound = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1006,6 +1141,22 @@ export const ServerSettingsModal: React.FC<{
       const msg = err instanceof Error ? err.message : 'ملف غير صالح';
       setSoundError(msg);
       onNotify(msg);
+    }
+  };
+
+  const handleUploadCoverImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 1200, 0.8);
+      if (dataUrl.length > VALIDATION_LIMITS.SERVER_COVER_MAX_LEN) {
+        onNotify('حجم صورة الغلاف كبير جدًا، اختر صورة أصغر.');
+        return;
+      }
+      setServerCoverDraft(dataUrl);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'تعذّر معالجة صورة الغلاف');
     }
   };
 
@@ -1037,22 +1188,22 @@ export const ServerSettingsModal: React.FC<{
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0E14]">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0E14]">
           <button
             type="button"
             onClick={() => setTab('members')}
-            className={`flex-1 rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
+            className={`flex-1 min-w-[110px] rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
               tab === 'members'
                 ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            الأعضاء والـ IDs ({members.length}/50)
+            الأعضاء والـ VIP ({members.length}/50)
           </button>
           <button
             type="button"
             onClick={() => setTab('sounds')}
-            className={`flex-1 rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
+            className={`flex-1 min-w-[90px] rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
               tab === 'sounds'
                 ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
@@ -1060,11 +1211,24 @@ export const ServerSettingsModal: React.FC<{
           >
             الأصوات ({serverSounds.length}/50)
           </button>
-          {isServerOwner && (
+          {isServerPrivileged && (
+            <button
+              type="button"
+              onClick={() => setTab('customize')}
+              className={`flex-1 min-w-[110px] rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
+                tab === 'customize'
+                  ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              تخصيص السيرفر
+            </button>
+          )}
+          {isServerPrivileged && (
             <button
               type="button"
               onClick={() => setTab('bans')}
-              className={`flex-1 rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
+              className={`flex-1 min-w-[90px] rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
                 tab === 'bans'
                   ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
@@ -1092,27 +1256,183 @@ export const ServerSettingsModal: React.FC<{
                 >
                   <Avatar src={m.photoURL} name={m.displayName} size="sm" />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold truncate">{m.displayName}</p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="text-xs font-bold truncate">{m.displayName}</p>
+                      {m.role === 'owner' && (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                          <Crown className="h-3 w-3" />
+                          <span>المالك</span>
+                        </span>
+                      )}
+                      {m.role === 'vip' && (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-violet-600/20 px-1.5 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-300 border border-violet-500/30">
+                          <Sparkles className="h-3 w-3" />
+                          <span>VIP</span>
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] font-mono text-slate-500" dir="ltr">
                       ID: {m.numericId || m.uid}
                     </p>
                   </div>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(m.numericId || m.uid);
-                    onNotify(`تم نسخ آي دي ${m.displayName}`);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
-                >
-                  <Copy className="h-3 w-3" />
-                  <span>نسخ ID</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  {isServerOwner && m.role !== 'owner' && onSetMemberRole && (
+                    <button
+                      type="button"
+                      disabled={updatingRoleUid === m.uid}
+                      onClick={async () => {
+                        setUpdatingRoleUid(m.uid);
+                        try {
+                          await onSetMemberRole(m.uid, m.role === 'vip' ? 'member' : 'vip');
+                        } finally {
+                          setUpdatingRoleUid(null);
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                        m.role === 'vip'
+                          ? 'border border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-300 hover:bg-violet-500/25'
+                          : 'bg-violet-600 text-white hover:bg-violet-500'
+                      }`}
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      <span>
+                        {updatingRoleUid === m.uid
+                          ? 'جارٍ...'
+                          : m.role === 'vip'
+                          ? 'إزالة VIP'
+                          : 'منح VIP'}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(m.numericId || m.uid);
+                      onNotify(`تم نسخ آي دي ${m.displayName}`);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>نسخ ID</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>
+        )}
+
+        {tab === 'customize' && isServerPrivileged && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!serverNameDraft.trim() || savingProfile) return;
+              setSavingProfile(true);
+              try {
+                await onUpdateServerProfile({
+                  name: serverNameDraft.trim(),
+                  iconColor: serverColorDraft,
+                  coverImage: serverCoverDraft,
+                });
+                onNotify('تم تحديث بيانات السيرفر وصورة الغلاف بنجاح');
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'تعذّر حفظ التعديلات');
+              } finally {
+                setSavingProfile(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                اسم السيرفر
+              </label>
+              <input
+                type="text"
+                maxLength={VALIDATION_LIMITS.SERVER_NAME_MAX_LEN}
+                value={serverNameDraft}
+                onChange={(e) => setServerNameDraft(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div>
+              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+                لون السيرفر
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {SERVER_COLOR_PALETTE.map((swatch) => (
+                  <button
+                    key={swatch}
+                    type="button"
+                    onClick={() => setServerColorDraft(swatch)}
+                    style={{ backgroundColor: swatch }}
+                    className={`h-8 w-8 rounded-xl flex items-center justify-center cursor-pointer ${
+                      serverColorDraft === swatch
+                        ? 'ring-2 ring-offset-2 ring-indigo-400 dark:ring-offset-[#141923]'
+                        : 'opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    {serverColorDraft === swatch && <Check className="h-4 w-4 text-white" />}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                صورة غلاف السيرفر
+              </span>
+              {serverCoverDraft ? (
+                <div className="relative h-32 w-full rounded-xl overflow-hidden border border-slate-200 dark:border-white/10">
+                  <img
+                    src={serverCoverDraft}
+                    alt="معاينة غلاف السيرفر"
+                    className="w-full h-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setServerCoverDraft('')}
+                    className="absolute top-2 left-2 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-600 cursor-pointer"
+                  >
+                    إزالة الغلاف
+                  </button>
+                </div>
+              ) : (
+                <div className="h-24 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0B0E14] flex flex-col items-center justify-center text-xs text-slate-500 gap-1">
+                  <Image className="h-5 w-5 opacity-60" />
+                  <span>لا توجد صورة غلاف حاليًا</span>
+                </div>
+              )}
+
+              <label
+                htmlFor="upload-server-cover-input"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>{serverCoverDraft ? 'تغيير صورة الغلاف' : 'رفع صورة غلاف'}</span>
+                <input
+                  id="upload-server-cover-input"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadCoverImage}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={savingProfile || !serverNameDraft.trim()}
+                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+              >
+                {savingProfile ? 'جارٍ الحفظ...' : 'حفظ تعديلات السيرفر'}
+              </button>
+            </div>
+          </form>
         )}
 
         {tab === 'sounds' && (
@@ -1225,7 +1545,7 @@ export const ServerSettingsModal: React.FC<{
                         </p>
                       </div>
                     </div>
-                    {(isServerOwner || clip.createdBy === currentUid) && (
+                    {(isServerPrivileged || clip.createdBy === currentUid) && (
                       <button
                         type="button"
                         onClick={() => onDeleteServerSound(clip.id)}
@@ -1242,7 +1562,7 @@ export const ServerSettingsModal: React.FC<{
           </div>
         )}
 
-        {tab === 'bans' && isServerOwner && (
+        {tab === 'bans' && isServerPrivileged && (
           <div className="space-y-2 max-h-80 overflow-y-auto">
             {bans.length === 0 ? (
               <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">

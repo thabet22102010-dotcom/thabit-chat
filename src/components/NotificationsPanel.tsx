@@ -4,6 +4,7 @@ import {
   BellOff,
   CheckCheck,
   MessageSquare,
+  Phone,
   Settings,
   Trash2,
   UserPlus,
@@ -30,6 +31,7 @@ interface NotificationsPanelProps {
   onMarkAllRead: () => Promise<void>;
   onDeleteNotification: (notifId: string) => Promise<void>;
   onAcceptServerInvite: (notif: UserNotification) => Promise<void>;
+  onAcceptCallInvite: (notif: UserNotification) => Promise<void>;
   onOpenFriendRequests: () => void;
   onOpenDm: (dmId: string, fromUid: string) => void;
   onClose: () => void;
@@ -47,6 +49,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   onMarkAllRead,
   onDeleteNotification,
   onAcceptServerInvite,
+  onAcceptCallInvite,
   onOpenFriendRequests,
   onOpenDm,
   onClose,
@@ -248,6 +251,26 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                         >
                           <Users className="h-3.5 w-3.5" />
                           <span>عرض طلبات الصداقة</span>
+                        </button>
+                      )}
+
+                      {n.type === 'call_invite' && n.callId && (
+                        <button
+                          type="button"
+                          disabled={joiningId === n.id}
+                          onClick={async () => {
+                            setJoiningId(n.id);
+                            try {
+                              await onAcceptCallInvite(n);
+                              onClose();
+                            } finally {
+                              setJoiningId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Phone className="h-3.5 w-3.5" />
+                          <span>{joiningId === n.id ? 'جارٍ الاتصال...' : 'انضمام للمكالمة'}</span>
                         </button>
                       )}
 

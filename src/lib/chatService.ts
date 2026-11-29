@@ -20,8 +20,10 @@ import {
   type BlockCategory,
   type ChannelType,
   type FriendRequest,
+  type MemberRole,
   type MusicQueueItem,
   type NotificationSettings,
+  type PrivateCall,
   type ServerInvite,
   type ServerMusicState,
   type UserMembership,
@@ -847,7 +849,7 @@ export async function joinServerByInvite(params: {
           userId: user.uid,
           serverName: invite.serverName,
           serverIconColor: invite.serverIconColor,
-          role: (existingMember.data().role as 'owner' | 'member') || 'member',
+          role: (existingMember.data().role as MemberRole) || 'member',
           kicked: false,
           joinedAt: serverTimestamp(),
         });
@@ -1857,5 +1859,258 @@ export async function stopServerMusic(params: {
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/* ---------------- Server Profile & VIP Role Management ---------------- */
+
+export async function updateServerProfile(params: {
+  serverId: string;
+  uid: string;
+  name: string;
+  iconColor: string;
+  coverImage: string;
+}): Promise<void> {
+  const cleanName = params.name.trim().slice(0, VALIDATION_LIMITS.SERVER_NAME_MAX_LEN);
+  if (!cleanName) {
+    throw new Error('اسم السيرفر مطلوب.');
+  }
+  const cleanColor = VALIDATION_LIMITS.HEX_COLOR_PATTERN.test(params.iconColor)
+    ? params.iconColor
+    : '#5865F2';
+  const cleanCover = (params.coverImage || '').slice(0, VALIDATION_LIMITS.SERVER_COVER_MAX_LEN);
+  const path = `servers/${params.serverId}`;
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'servers', params.serverId), {
+    name: cleanName,
+    iconColor: cleanColor,
+    coverImage: cleanCover,
+  });
+  batch.update(doc(db, 'users', params.uid, 'memberships', params.serverId), {
+    serverName: cleanName,
+    serverIconColor: cleanColor,
+  });
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function setMemberRole(params: {
+  serverId: string;
+  targetUid: string;
+  role: 'vip' | 'member';
+}): Promise<void> {
+  const path = `servers/${params.serverId}/members/${params.targetUid}`;
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'servers', params.serverId, 'members', params.targetUid), {
+    role: params.role,
+  });
+  batch.update(doc(db, 'users', params.targetUid, 'memberships', params.serverId), {
+    role: params.role,
+  });
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/* ---------------- Private 1-on-1 Calls & Mini-Community ---------------- */
+
+export async function startPrivateCall(params: {
+  user: User;
+  profile?: UserProfile | null;
+  target: {
+    uid: string;
+    displayName: string;
+    photoURL?: string;
+  };
+}): Promise<string> {
+  if (params.target.uid === params.user.uid) {
+    throw new Error('لا يمكنك الاتصال بنفسك.');
+  }
+
+  const blockSnap = await getDoc(doc(db, 'users', params.user.uid, 'blocks', params.target.uid));
+  if (blockSnap.exists()) {
+    throw new Error('هذا الشخص محظور لديك. قم بإلغاء الحظر أولًا.');
+  }
+
+  const callId = generateSafeId('pcall', 14);
+  const notifId = generateSafeId('ntf', 14);
+  const callerName = safeDisplayName(params.user, params.profile);
+  const callerPhoto = safePhotoURL(params.user, params.profile);
+  const path = `privateCalls/${callId}`;
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'privateCalls', callId), {
+    id: callId,
+    creatorId: params.user.uid,
+    title: 'مكالمة خاصة',
+    isMiniCommunity: false,
+    status: 'active',
+    invitedUids: [params.user.uid, params.target.uid],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.set(doc(db, 'users', params.target.uid, 'notifications', notifId), {
+    id: notifId,
+    recipientId: params.target.uid,
+    type: 'call_invite',
+    title: 'مكالمة خاصة واردة',
+    body: `يتصل بك ${callerName} الآن في مكالمة خاصة (1 ضد 1)`.slice(0, 240),
+    fromUid: params.user.uid,
+    fromName: callerName,
+    fromPhotoURL: callerPhoto,
+    callId,
+    read: false,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return callId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function addParticipantToPrivateCall(params: {
+  call: PrivateCall;
+  user: User;
+  profile?: UserProfile | null;
+  target: {
+    uid: string;
+    displayName: string;
+  };
+}): Promise<{ upgradedToMiniCommunity: boolean; totalInvited: number }> {
+  const { call, user, profile, target } = params;
+  if (target.uid === user.uid) {
+    throw new Error('لا يمكنك إضافة نفسك إلى المكالمة.');
+  }
+  if (call.status !== 'active') {
+    throw new Error('انتهت هذه المكالمة بالفعل.');
+  }
+
+  const blockSnap = await getDoc(doc(db, 'users', user.uid, 'blocks', target.uid));
+  if (blockSnap.exists()) {
+    throw new Error('هذا الشخص محظور لديك. قم بإلغاء الحظر أولًا.');
+  }
+
+  const callerName = safeDisplayName(user, profile);
+  const callerPhoto = safePhotoURL(user, profile);
+  const notifId = generateSafeId('ntf', 14);
+  const path = `privateCalls/${call.id}`;
+
+  if (call.invitedUids.includes(target.uid)) {
+    // Re-ping participant cleanly without duplicating in invitedUids
+    try {
+      await setDoc(doc(db, 'users', target.uid, 'notifications', notifId), {
+        id: notifId,
+        recipientId: target.uid,
+        type: 'call_invite',
+        title: call.isMiniCommunity ? 'دعوة إلى مجتمع صغير' : 'تذكير بمكالمة خاصة',
+        body: `يدعوك ${callerName} للانضمام إلى ${call.isMiniCommunity ? call.title || 'مجتمع صغير' : 'المكالمة الخاصة'}`.slice(
+          0,
+          240
+        ),
+        fromUid: user.uid,
+        fromName: callerName,
+        fromPhotoURL: callerPhoto,
+        callId: call.id,
+        read: false,
+        createdAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `users/${target.uid}/notifications/${notifId}`);
+    }
+    return {
+      upgradedToMiniCommunity: call.isMiniCommunity,
+      totalInvited: call.invitedUids.length,
+    };
+  }
+
+  if (call.invitedUids.length >= VALIDATION_LIMITS.MAX_PRIVATE_CALL_PARTICIPANTS) {
+    throw new Error(
+      `الحد الأقصى للمكالمة الجماعية المصغّرة هو ${VALIDATION_LIMITS.MAX_PRIVATE_CALL_PARTICIPANTS} أشخاص.`
+    );
+  }
+
+  const nextInvited = [...call.invitedUids, target.uid];
+  const nextIsMiniCommunity = nextInvited.length >= 3 || call.isMiniCommunity;
+  const nextTitle =
+    nextIsMiniCommunity && (!call.title || call.title === 'مكالمة خاصة')
+      ? 'مجتمع صغير'
+      : call.title || 'مجتمع صغير';
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'privateCalls', call.id), {
+    invitedUids: nextInvited,
+    isMiniCommunity: nextIsMiniCommunity,
+    title: nextTitle.slice(0, VALIDATION_LIMITS.PRIVATE_CALL_TITLE_MAX_LEN),
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.set(doc(db, 'users', target.uid, 'notifications', notifId), {
+    id: notifId,
+    recipientId: target.uid,
+    type: 'call_invite',
+    title: nextIsMiniCommunity ? 'دعوة إلى مجتمع صغير' : 'دعوة إلى مكالمة خاصة',
+    body: `أضافك ${callerName} إلى ${nextIsMiniCommunity ? 'مجتمع صغير (مكالمة جماعية)' : 'مكالمة خاصة'}`.slice(
+      0,
+      240
+    ),
+    fromUid: user.uid,
+    fromName: callerName,
+    fromPhotoURL: callerPhoto,
+    callId: call.id,
+    read: false,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return {
+      upgradedToMiniCommunity: nextIsMiniCommunity && !call.isMiniCommunity,
+      totalInvited: nextInvited.length,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updatePrivateCallTitle(params: {
+  callId: string;
+  title: string;
+}): Promise<void> {
+  const cleanTitle = params.title.trim().slice(0, VALIDATION_LIMITS.PRIVATE_CALL_TITLE_MAX_LEN);
+  if (!cleanTitle) {
+    throw new Error('اسم المجتمع الصغير مطلوب.');
+  }
+  const path = `privateCalls/${params.callId}`;
+  try {
+    await updateDoc(doc(db, 'privateCalls', params.callId), {
+      title: cleanTitle,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function endPrivateCall(params: { callId: string }): Promise<void> {
+  const path = `privateCalls/${params.callId}`;
+  try {
+    await updateDoc(doc(db, 'privateCalls', params.callId), {
+      status: 'ended',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }

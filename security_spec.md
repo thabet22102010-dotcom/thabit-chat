@@ -26,6 +26,16 @@
 5. **Friendships, Direct Messages & Notifications**:
    - Friendships require an existing `/friendRequests/{pairId}` where `toUid == request.auth.uid`, atomically creating both `/friends` docs and deleting the request.
    - DM threads and messages are readable/writable exclusively by the two `participants`.
+   - Call invite notifications (`type == 'call_invite'`) require a valid `callId` referencing an existing or concurrently created `/privateCalls/{callId}` document.
+
+6. **Server `VIP` Role (`role == 'vip'`) Isolation & Irrevocability**:
+   - Only the Server Owner (`isServerOwner`) can promote a `'member'` to `'vip'` or demote a `'vip'` back to `'member'`, keeping `/servers/{serverId}/members/{uid}.role` and `/users/{uid}/memberships/{serverId}.role` synchronized.
+   - A `VIP` shares server management privileges (`isServerPrivileged`): editing server name, icon color, and cover image (`coverImage <= 450000`), creating/deleting channels, moderating regular `'member'` users (mute, deafen, voice disconnect/move, soft-kick, kick, ban/unban), deleting messages/sounds, and controlling invites.
+   - Strict `VIP` restrictions: a `VIP` can NEVER delete the server, NEVER leave the server or drop/change their own `vip` role (`allow delete` on `members/{uid}` requires `existing().role == 'member'`), NEVER promote/demote roles or alter `ownerId`, and NEVER kick/ban/mute the server owner.
+
+7. **Private 1-on-1 Calls & "مجتمع صغير" (Mini-Community Calls)**:
+   - `/privateCalls/{callId}` supports 2 to 8 `invitedUids` (`isValidUidList8`), transitioning `isMiniCommunity` to `true` when 3+ participants are invited.
+   - All reads, listing (`where('invitedUids', 'array-contains', uid)`), participant presence, and WebRTC signaling (`signals` / `candidates`) are strictly restricted to users present in `invitedUids`.
 
 ---
 
@@ -39,18 +49,18 @@
    - Create `/users/{uid}/sounds/snd_1` or `/servers/{srv}/sounds/snd_1` with `{ durationSec: 12.5 }` -> **DENIED** (`durationSec <= 10.1`).
 4. **Member Self-Unmute Against Server Moderation**:
    - Member updates `/servers/{srv}/members/{uid}` with `{ serverMuted: false }` -> **DENIED** (Tier 2 allows only `displayName`, `photoURL`, and clearing `pendingVoiceMove*`).
-5. **Non-Owner Attempting Voice Move**:
-   - Regular member updates `/servers/{srv}/members/{otherUid}` with `{ pendingVoiceMoveChannelId: "ch_2" }` -> **DENIED** (`isServerOwner` false).
-6. **Overriding Fixed App Name (`THABET - ثابت`)**:
-   - User writes `/users/{uid}/settings/app` with `{ customAppName: "CustomName" }` -> **DENIED** (`data.customAppName == 'THABET - ثابت'`).
+5. **Non-Owner/Non-VIP Attempting Voice Move or VIP Attempting Role Change**:
+   - Regular member updates `/servers/{srv}/members/{otherUid}` with `{ pendingVoiceMoveChannelId: "ch_2" }`, or VIP attempts `{ role: "member" }` -> **DENIED**.
+6. **VIP Attempting Server Deletion or Self-Leave**:
+   - VIP calls `delete` on `/servers/{srv}` or `/servers/{srv}/members/{vipUid}` -> **DENIED** (`isServerOwner` false / `existing().role == 'member'` false).
 7. **Banned User Rejoining Soft-Kicked Membership**:
    - Banned user attempts batch write to `/servers/{srv}/members/{uid}` -> **DENIED** (`!exists(.../bans/{uid})`).
 8. **Cross-User Settings / Block Tampering**:
    - `userA` writes to `/users/userB/settings/app` or `/users/userB/blocks/userC` -> **DENIED** (`isOwner(userB)` false).
 9. **XSS / JavaScript URL Injection in Server Music Bot**:
    - Member writes `/servers/{srv}/music/state` with `{ trackUrl: "javascript:alert(1)" }` -> **DENIED** (`trackUrl.matches('^https?://.*')`).
-10. **Shadow Field Injection on Server Sound**:
-    - Member creates `/servers/{srv}/sounds/snd_1` with extra `{ isFeatured: true }` -> **DENIED** (`hasOnly` check).
+10. **Non-Invited Outsider Accessing Private Call or Mini-Community**:
+    - `userC` (not in `invitedUids`) reads `/privateCalls/{callId}` or joins `/privateCalls/{callId}/participants/{userC}` -> **DENIED** (`request.auth.uid in invitedUids` false).
 11. **Non-Member Controlling Server Music Bot or Uploading Sound**:
     - Non-member writes `/servers/{srv}/music/state` or `/servers/{srv}/sounds/snd_1` -> **DENIED** (`isServerMember` false).
 12. **Reading Another User's Notifications or Private DM Messages**:

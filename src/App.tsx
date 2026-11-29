@@ -3,6 +3,7 @@ import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebas
 import {
   collection,
   doc,
+  getDoc,
   limit,
   onSnapshot,
   orderBy,
@@ -54,6 +55,7 @@ import {
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './lib/firebase';
 import {
   acceptFriendRequest,
+  addParticipantToPrivateCall,
   addServerSound,
   addUserMeme,
   addUserSound,
@@ -95,15 +97,19 @@ import {
   sendFriendRequest,
   sendMessage,
   setMemberModeration,
+  setMemberRole,
   setMemberVolumePreference,
   skipServerMusic,
   softKickMember,
+  startPrivateCall,
   stopServerMusic,
   syncUserProfile,
   toggleServerMusicPlayState,
   unbanMember,
   unblockUser,
   updateAccountProfile,
+  updatePrivateCallTitle,
+  updateServerProfile,
 } from './lib/chatService';
 import { playAudioDataUrl } from './lib/mediaUtils';
 import { parseMediaUrl, parseMusicBotCommand } from './lib/musicUtils';
@@ -121,8 +127,10 @@ import {
   type DirectMessage,
   type DirectMessageThread,
   type FriendRequest,
+  type MemberRole,
   type MemberVolume,
   type NotificationSettings,
+  type PrivateCall,
   type ReadState,
   type SavedRecentAccount,
   type ServerBan,
@@ -140,6 +148,7 @@ import {
   type VoiceParticipant,
 } from './types/chat';
 import { useVoiceChannel } from './hooks/useVoiceChannel';
+import { usePrivateCall } from './hooks/usePrivateCall';
 import { AuthScreen } from './components/AuthScreen';
 import { Avatar } from './components/Avatar';
 import { DirectMessagePane, FriendsSidebar } from './components/FriendsView';
@@ -160,6 +169,11 @@ import { MusicBotPlayer } from './components/MusicBotPlayer';
 import { NotificationsPanel } from './components/NotificationsPanel';
 import { OfflineBanner } from './components/OfflineBanner';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import {
+  AddCallParticipantModal,
+  IncomingCallModal,
+  PrivateCallStage,
+} from './components/PrivateCallStage';
 import { SettingsView } from './components/SettingsView';
 import { VoiceStage } from './components/VoiceStage';
 
@@ -329,6 +343,12 @@ export default function App() {
     Record<string, VoiceParticipant[]>
   >({});
 
+  // Private 1-on-1 calls & Mini-community ("مجتمع صغير") state
+  const [activePrivateCalls, setActivePrivateCalls] = useState<PrivateCall[]>([]);
+  const [dismissedCallIds, setDismissedCallIds] = useState<Set<string>>(() => new Set());
+  const [incomingCallerProfiles, setIncomingCallerProfiles] = useState<Record<string, UserProfile>>({});
+  const [showAddCallParticipant, setShowAddCallParticipant] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const prevChannelCountsRef = useRef<Record<string, number>>({});
   const initializedNotifsRef = useRef(false);
@@ -376,6 +396,12 @@ export default function App() {
   }, []);
 
   const voice = useVoiceChannel(user, userProfile, memberVolumes);
+  const privateCall = usePrivateCall(user, userProfile, memberVolumes);
+  const activePrivateCallIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    activePrivateCallIdRef.current = privateCall.activeCallId;
+  }, [privateCall.activeCallId]);
 
   const notify = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -408,6 +434,13 @@ export default function App() {
       voice.clearError();
     }
   }, [voice.errorMessage, voice.clearError, notify]);
+
+  useEffect(() => {
+    if (privateCall.errorMessage) {
+      notify(privateCall.errorMessage);
+      privateCall.clearError();
+    }
+  }, [privateCall.errorMessage, privateCall.clearError, notify]);
 
   // Auth listener
   useEffect(() => {
@@ -460,6 +493,10 @@ export default function App() {
         setDmMessages([]);
         setNotifications([]);
         setReadStates({});
+        setActivePrivateCalls([]);
+        setDismissedCallIds(new Set());
+        setIncomingCallerProfiles({});
+        setShowAddCallParticipant(false);
         initializedNotifsRef.current = false;
         seenNotifIdsRef.current.clear();
         prevChannelCountsRef.current = {};
@@ -710,6 +747,7 @@ export default function App() {
           const curSettings = notificationSettingsRef.current;
           if (n.type === 'friend_request' && !curSettings.enableFriendRequests) return;
           if (n.type === 'server_invite' && !curSettings.enableServerInvites) return;
+          if (n.type === 'call_invite' && n.callId && activePrivateCallIdRef.current === n.callId) return;
           if (n.type === 'dm_message') {
             if (!curSettings.enableDirectMessages) return;
             if (n.dmId && curSettings.mutedDmIds.includes(n.dmId)) return;
@@ -726,6 +764,62 @@ export default function App() {
     );
     return () => unsub();
   }, [authReady, user, notify, triggerBrowserNotification]);
+
+  // Listen to incoming / active private 1-on-1 & mini-community calls
+  useEffect(() => {
+    if (!authReady || !user) return;
+    const q = query(
+      collection(db, 'privateCalls'),
+      where('invitedUids', 'array-contains', user.uid),
+      where('status', '==', 'active')
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as PrivateCall);
+        setActivePrivateCalls(list);
+      },
+      () => setActivePrivateCalls([])
+    );
+    return () => unsub();
+  }, [authReady, user]);
+
+  // Resolve creator profiles for incoming private calls
+  useEffect(() => {
+    if (!authReady || !user || activePrivateCalls.length === 0) return;
+    const missingCreatorIds = Array.from(
+      new Set(
+        activePrivateCalls
+          .map((c) => c.creatorId)
+          .filter((uid) => uid !== user.uid && !incomingCallerProfiles[uid])
+      )
+    );
+    if (missingCreatorIds.length === 0) return;
+
+    let cancelled = false;
+    Promise.all(
+      missingCreatorIds.map(async (uid) => {
+        try {
+          const snap = await getDoc(doc(db, 'users', uid));
+          return snap.exists() ? (snap.data() as UserProfile) : null;
+        } catch {
+          return null;
+        }
+      })
+    ).then((profiles) => {
+      if (cancelled) return;
+      const updates: Record<string, UserProfile> = {};
+      profiles.forEach((p) => {
+        if (p) updates[p.uid] = p;
+      });
+      if (Object.keys(updates).length > 0) {
+        setIncomingCallerProfiles((prev) => ({ ...prev, ...updates }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user, activePrivateCalls, incomingCallerProfiles]);
 
   // Listen to channels of ALL non-kicked joined servers (for instant unread counts & alerts)
   const activeMembershipsKey = useMemo(
@@ -951,10 +1045,19 @@ export default function App() {
   }, [authReady, user, isSelectedServerActive, selectedServerId]);
 
   const isServerOwner = Boolean(user && activeServer && activeServer.ownerId === user.uid);
+  const myMemberRecord = useMemo(
+    () => members.find((m) => m.uid === user?.uid) || null,
+    [members, user?.uid]
+  );
+  const myMemberRole: MemberRole = isServerOwner
+    ? 'owner'
+    : myMemberRecord?.role || (selectedMembership?.role as MemberRole) || 'member';
+  const isServerVip = !isServerOwner && myMemberRole === 'vip';
+  const isServerPrivileged = isServerOwner || isServerVip;
 
-  // Listen to bans if server owner
+  // Listen to bans if server owner or VIP
   useEffect(() => {
-    if (!authReady || !user || !isSelectedServerActive || !selectedServerId || !isServerOwner) {
+    if (!authReady || !user || !isSelectedServerActive || !selectedServerId || !isServerPrivileged) {
       setBans([]);
       return;
     }
@@ -970,7 +1073,7 @@ export default function App() {
       () => setBans([])
     );
     return () => unsub();
-  }, [authReady, user, isSelectedServerActive, selectedServerId, isServerOwner]);
+  }, [authReady, user, isSelectedServerActive, selectedServerId, isServerPrivileged]);
 
   // Listen to real-time messages of active channel
   useEffect(() => {
@@ -1187,7 +1290,11 @@ export default function App() {
   );
 
   const ownerMembers = useMemo(() => members.filter((m) => m.role === 'owner'), [members]);
-  const regularMembers = useMemo(() => members.filter((m) => m.role !== 'owner'), [members]);
+  const vipMembers = useMemo(() => members.filter((m) => m.role === 'vip'), [members]);
+  const regularMembers = useMemo(
+    () => members.filter((m) => m.role !== 'owner' && m.role !== 'vip'),
+    [members]
+  );
 
   // Combined soundboard clips for voice + chat
   const allSoundClips = useMemo(
@@ -1254,6 +1361,9 @@ export default function App() {
       if (voice.activeVoice) {
         await voice.leaveChannel();
       }
+      if (privateCall.activeCallId) {
+        await privateCall.leaveCall();
+      }
       await signInWithPopup(auth, googleProvider);
       notify('تم التبديل بين الحسابات بنجاح');
     } catch (err) {
@@ -1268,8 +1378,55 @@ export default function App() {
     if (voice.activeVoice) {
       await voice.leaveChannel();
     }
+    if (privateCall.activeCallId) {
+      await privateCall.leaveCall();
+    }
     await signOut(auth);
   };
+
+  const handleStartPrivateCall = useCallback(
+    async (target: { uid: string; displayName: string; photoURL?: string }) => {
+      if (!user) return;
+      if (voice.activeVoice) {
+        await voice.leaveChannel();
+      }
+      if (privateCall.activeCallId) {
+        await privateCall.leaveCall();
+      }
+      const callId = await startPrivateCall({
+        user,
+        profile: userProfile,
+        target,
+      });
+      await privateCall.joinCall(callId);
+      setDismissedCallIds((prev) => {
+        const next = new Set(prev);
+        next.add(callId);
+        return next;
+      });
+      notify(`بدأ الاتصال الخاص مع ${target.displayName}`);
+    },
+    [user, userProfile, voice, privateCall, notify]
+  );
+
+  const handleJoinPrivateCall = useCallback(
+    async (callId: string) => {
+      if (!user) return;
+      if (voice.activeVoice) {
+        await voice.leaveChannel();
+      }
+      if (privateCall.activeCallId && privateCall.activeCallId !== callId) {
+        await privateCall.leaveCall();
+      }
+      await privateCall.joinCall(callId);
+      setDismissedCallIds((prev) => {
+        const next = new Set(prev);
+        next.add(callId);
+        return next;
+      });
+    },
+    [user, voice, privateCall]
+  );
 
   const handleCreateServer = async (name: string, color: string) => {
     if (!user) return;
@@ -1635,7 +1792,9 @@ export default function App() {
   }
 
   const renderMemberRow = (member: ServerMember) => {
-    const canModerate = isServerOwner && member.uid !== user.uid && member.role !== 'owner';
+    const canModerate =
+      (isServerOwner && member.uid !== user.uid && member.role !== 'owner') ||
+      (isServerVip && member.uid !== user.uid && member.role === 'member');
     const isMutedByOwner = Boolean(member.serverMuted);
     const isDeafenedByOwner = Boolean(member.serverDeafened);
     const localVol = memberVolumes[member.uid] ?? 100;
@@ -1659,13 +1818,16 @@ export default function App() {
               {member.role === 'owner' && (
                 <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-label="مالك السيرفر" />
               )}
+              {member.role === 'vip' && (
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-violet-500" aria-label="رتبة VIP" />
+              )}
               {isMutedByOwner && (
-                <MicOff className="h-3 w-3 shrink-0 text-red-500" aria-label="المايك مكتوم من المالك" />
+                <MicOff className="h-3 w-3 shrink-0 text-red-500" aria-label="المايك مكتوم" />
               )}
               {isDeafenedByOwner && (
                 <HeadphoneOff
                   className="h-3 w-3 shrink-0 text-red-500"
-                  aria-label="الصوت معزول من المالك"
+                  aria-label="الصوت معزول"
                 />
               )}
             </div>
@@ -1673,6 +1835,8 @@ export default function App() {
               <span>
                 {member.role === 'owner'
                   ? 'مالك السيرفر'
+                  : member.role === 'vip'
+                  ? 'VIP · مشرف'
                   : isDeafenedByOwner
                   ? 'معزول الصوت'
                   : isMutedByOwner
@@ -1995,6 +2159,15 @@ export default function App() {
               notify('تم تحديث طلب الصداقة');
             }}
             onInviteFriend={(friend) => setInviteFriendTarget(friend)}
+            onCallFriend={(friend) =>
+              handleStartPrivateCall({
+                uid: friend.uid,
+                displayName: friend.displayName,
+                photoURL: friend.photoURL,
+              }).catch((err) =>
+                notify(err instanceof Error ? err.message : 'تعذّر بدء المكالمة الخاصة')
+              )
+            }
             onBlockFriend={async (friend) => {
               await blockUser({
                 uid: user.uid,
@@ -2026,6 +2199,16 @@ export default function App() {
           />
         ) : activeServer ? (
           <>
+            {activeServer.coverImage && (
+              <div className="relative h-24 w-full shrink-0 overflow-hidden border-b border-slate-200 dark:border-white/[0.06] bg-slate-900">
+                <img
+                  src={activeServer.coverImage}
+                  alt={activeServer.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+
             <div className="h-14 px-4 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-white/[0.06] shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-display text-sm font-bold truncate text-slate-900 dark:text-white">
@@ -2033,6 +2216,9 @@ export default function App() {
                 </span>
                 {isServerOwner && (
                   <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-label="أنت مالك السيرفر" />
+                )}
+                {isServerVip && (
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-violet-500" aria-label="أنت عضو VIP" />
                 )}
               </div>
               <div className="flex items-center gap-1 shrink-0">
@@ -2138,7 +2324,7 @@ export default function App() {
                             </span>
                           )}
                         </button>
-                        {isServerOwner && textChannels.length > 1 && (
+                        {isServerPrivileged && textChannels.length > 1 && (
                           <button
                             type="button"
                             title={`حذف قناة ${ch.name}`}
@@ -2224,8 +2410,11 @@ export default function App() {
                             <button
                               type="button"
                               disabled={isJoiningHere || isFull}
-                              onClick={() => {
-                                voice.joinChannel({
+                              onClick={async () => {
+                                if (privateCall.activeCallId) {
+                                  await privateCall.leaveCall();
+                                }
+                                await voice.joinChannel({
                                   serverId: selectedServerId!,
                                   channelId: vc.id,
                                   channelName: vc.name,
@@ -2245,7 +2434,7 @@ export default function App() {
                               </span>
                             </button>
 
-                            {isServerOwner && (
+                            {isServerPrivileged && (
                               <button
                                 type="button"
                                 title={`حذف قناة ${vc.name}`}
@@ -2473,6 +2662,14 @@ export default function App() {
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
+              ) : isServerVip ? (
+                <span
+                  title="عضو VIP مشرف دائم لا يمكنه حذف أو مغادرة السيرفر"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-violet-500/30 bg-violet-500/10 px-2.5 text-[11px] font-bold text-violet-600 dark:text-violet-300"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>VIP</span>
+                </span>
               ) : (
                 <button
                   type="button"
@@ -2782,6 +2979,44 @@ export default function App() {
           />
         )}
 
+        {/* Active Private 1-on-1 Call or Mini-Community Stage */}
+        {privateCall.activeCallId && privateCall.activeCallMeta && viewMode !== 'settings' && (
+          <PrivateCallStage
+            call={privateCall.activeCallMeta}
+            currentUid={user.uid}
+            participants={privateCall.participants}
+            invitedProfiles={privateCall.invitedProfiles}
+            speakingMap={privateCall.speakingMap}
+            peerVolumes={memberVolumes}
+            isMuted={privateCall.isMuted}
+            isDeafened={privateCall.isDeafened}
+            isCameraOn={privateCall.isCameraOn}
+            cameraFacingMode={privateCall.cameraFacingMode}
+            isScreenSharing={privateCall.isScreenSharing}
+            localCameraStream={privateCall.localCameraStream}
+            localScreenStream={privateCall.localScreenStream}
+            remoteMediaMap={privateCall.remoteMediaMap}
+            soundClips={allSoundClips}
+            onToggleMute={privateCall.toggleMute}
+            onToggleDeafen={privateCall.toggleDeafen}
+            onToggleCamera={privateCall.toggleCamera}
+            onSwitchCamera={privateCall.switchCamera}
+            onToggleScreenShare={privateCall.toggleScreenShare}
+            onPlaySound={(clip) => privateCall.playSoundInCall(clip.audioDataUrl)}
+            onOpenAddParticipant={() => setShowAddCallParticipant(true)}
+            onRenameCall={async (title) => {
+              await updatePrivateCallTitle({ callId: privateCall.activeCallId!, title });
+              notify('تم تحديث اسم المجتمع الصغير');
+            }}
+            onChangePeerVolume={(targetUid, vol) => {
+              setMemberVolumes((prev) => ({ ...prev, [targetUid]: vol }));
+              setMemberVolumePreference({ uid: user.uid, targetUid, volume: vol }).catch(() => {});
+            }}
+            onLeave={privateCall.leaveCall}
+            onEndForAll={privateCall.endCallForAll}
+          />
+        )}
+
         {/* Center Viewport Content: Strictly isolated opaque containers per mode (Req #4) */}
         {viewMode === 'settings' ? (
           <SettingsView
@@ -2896,6 +3131,15 @@ export default function App() {
               notify(isMuted ? 'تم تفعيل تنبيهات المحادثة' : 'تم كتم تنبيهات المحادثة');
             }}
             onInviteFriend={(f) => setInviteFriendTarget(f)}
+            onCallFriend={(f) =>
+              handleStartPrivateCall({
+                uid: f.uid,
+                displayName: f.displayName,
+                photoURL: f.photoURL,
+              }).catch((err) =>
+                notify(err instanceof Error ? err.message : 'تعذّر بدء المكالمة الخاصة')
+              )
+            }
             onBlockFriend={async (friend) => {
               await blockUser({
                 uid: user.uid,
@@ -3141,7 +3385,9 @@ export default function App() {
               ) : (
                 visibleChannelMessages.map((msg) => {
                   const isSenderOwner = activeServer.ownerId === msg.senderId;
-                  const canDelete = isServerOwner || msg.senderId === user.uid;
+                  const senderMember = members.find((m) => m.uid === msg.senderId);
+                  const isSenderVip = senderMember?.role === 'vip';
+                  const canDelete = isServerPrivileged || msg.senderId === user.uid;
 
                   return (
                     <article
@@ -3180,6 +3426,12 @@ export default function App() {
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
                                 <Crown className="h-3 w-3" />
                                 <span>المالك</span>
+                              </span>
+                            )}
+                            {!isSenderOwner && isSenderVip && !msg.isBot && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-300">
+                                <Sparkles className="h-3 w-3" />
+                                <span>VIP</span>
                               </span>
                             )}
                             <span aria-hidden="true" className="text-slate-300 dark:text-white/20 text-xs">
@@ -3581,7 +3833,7 @@ export default function App() {
             <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
               الأعضاء · <span className="tabular-nums">{members.length}/{VALIDATION_LIMITS.MAX_SERVER_MEMBERS}</span>
             </span>
-            {isServerOwner && (
+            {isServerPrivileged && (
               <button
                 type="button"
                 onClick={() => setShowBannedModal(true)}
@@ -3601,6 +3853,15 @@ export default function App() {
                   المالك — <span className="tabular-nums">{ownerMembers.length}</span>
                 </p>
                 <div className="space-y-1">{ownerMembers.map(renderMemberRow)}</div>
+              </div>
+            )}
+
+            {vipMembers.length > 0 && (
+              <div>
+                <p className="px-2 mb-1.5 text-[11px] font-semibold text-violet-600 dark:text-violet-400">
+                  أعضاء VIP — <span className="tabular-nums">{vipMembers.length}</span>
+                </p>
+                <div className="space-y-1">{vipMembers.map(renderMemberRow)}</div>
               </div>
             )}
 
@@ -3629,7 +3890,7 @@ export default function App() {
                 الأعضاء · <span className="tabular-nums">{members.length}/{VALIDATION_LIMITS.MAX_SERVER_MEMBERS}</span>
               </span>
               <div className="flex items-center gap-1">
-                {isServerOwner && (
+                {isServerPrivileged && (
                   <button
                     type="button"
                     onClick={() => {
@@ -3660,6 +3921,14 @@ export default function App() {
                     المالك — <span className="tabular-nums">{ownerMembers.length}</span>
                   </p>
                   <div className="space-y-1">{ownerMembers.map(renderMemberRow)}</div>
+                </div>
+              )}
+              {vipMembers.length > 0 && (
+                <div>
+                  <p className="px-2 mb-1.5 text-[11px] font-semibold text-violet-600 dark:text-violet-400">
+                    أعضاء VIP — <span className="tabular-nums">{vipMembers.length}</span>
+                  </p>
+                  <div className="space-y-1">{vipMembers.map(renderMemberRow)}</div>
                 </div>
               )}
               {regularMembers.length > 0 && (
@@ -3748,6 +4017,13 @@ export default function App() {
             });
             notify(`تم إرسال طلب صداقة إلى ${profileCardTarget.displayName}`);
           }}
+          onStartPrivateCall={async () => {
+            await handleStartPrivateCall({
+              uid: profileCardTarget.uid,
+              displayName: profileCardTarget.displayName,
+              photoURL: profileCardTarget.photoURL,
+            });
+          }}
           onBlock={async () => {
             await blockUser({
               uid: user.uid,
@@ -3776,6 +4052,7 @@ export default function App() {
           serverName={activeServer.name}
           isSelf={memberActionTarget.uid === user.uid}
           isServerOwner={isServerOwner}
+          currentUserRole={myMemberRole}
           localVolume={memberVolumes[memberActionTarget.uid] ?? 100}
           currentVoiceChannelId={memberVoiceChannelMap[memberActionTarget.uid] || null}
           voiceChannels={voiceChannels}
@@ -3788,6 +4065,33 @@ export default function App() {
               targetUid: memberActionTarget.uid,
               volume: vol,
             })
+          }
+          onStartPrivateCall={async () => {
+            await handleStartPrivateCall({
+              uid: memberActionTarget.uid,
+              displayName: memberActionTarget.displayName,
+              photoURL: memberActionTarget.photoURL,
+            });
+          }}
+          onToggleVip={
+            isServerOwner
+              ? async () => {
+                  const nextRole = memberActionTarget.role === 'vip' ? 'member' : 'vip';
+                  await setMemberRole({
+                    serverId: activeServer.id,
+                    targetUid: memberActionTarget.uid,
+                    role: nextRole,
+                  });
+                  setMemberActionTarget((prev) =>
+                    prev ? { ...prev, role: nextRole } : null
+                  );
+                  notify(
+                    nextRole === 'vip'
+                      ? `تم منح ${memberActionTarget.displayName} رتبة VIP`
+                      : `تمت إزالة رتبة VIP عن ${memberActionTarget.displayName}`
+                  );
+                }
+              : undefined
           }
           onToggleServerMute={async () => {
             const nextMuted = !memberActionTarget.serverMuted;
@@ -3866,9 +4170,30 @@ export default function App() {
           server={activeServer}
           currentUid={user.uid}
           isServerOwner={isServerOwner}
+          isServerPrivileged={isServerPrivileged}
           members={members}
           serverSounds={serverSounds}
           bans={bans}
+          onUpdateServerProfile={async (data) => {
+            await updateServerProfile({
+              serverId: activeServer.id,
+              uid: user.uid,
+              ...data,
+            });
+            notify('تم حفظ تخصيص السيرفر');
+          }}
+          onSetMemberRole={
+            isServerOwner
+              ? async (targetUid, role) => {
+                  await setMemberRole({
+                    serverId: activeServer.id,
+                    targetUid,
+                    role,
+                  });
+                  notify(role === 'vip' ? 'تم منح رتبة VIP للعضو' : 'تمت إزالة رتبة VIP');
+                }
+              : undefined
+          }
           onAddServerSound={async (title, audioDataUrl, durationSec) => {
             await addServerSound({
               serverId: activeServer.id,
@@ -3989,6 +4314,11 @@ export default function App() {
             await handleJoinInvite(inv);
             await markNotificationRead({ uid: user.uid, notifId: n.id });
           }}
+          onAcceptCallInvite={async (n) => {
+            if (!n.callId) return;
+            await markNotificationRead({ uid: user.uid, notifId: n.id });
+            await handleJoinPrivateCall(n.callId);
+          }}
           onOpenFriendRequests={() => {
             switchViewMode('friends');
             setMobileNavOpen(true);
@@ -4000,6 +4330,86 @@ export default function App() {
           onClose={() => setShowNotificationsModal(false)}
         />
       )}
+
+      {showAddCallParticipant && privateCall.activeCallMeta && (
+        <AddCallParticipantModal
+          call={privateCall.activeCallMeta}
+          friends={friends}
+          blockedUids={blockedUids}
+          onAddByFriend={async (friend) => {
+            const res = await addParticipantToPrivateCall({
+              call: privateCall.activeCallMeta!,
+              user,
+              profile: userProfile,
+              target: { uid: friend.uid, displayName: friend.displayName },
+            });
+            notify(
+              res.upgradedToMiniCommunity
+                ? `تمت إضافة ${friend.displayName} وتحويل المكالمة إلى مجتمع صغير!`
+                : `تمت دعوة ${friend.displayName} إلى المكالمة`
+            );
+          }}
+          onAddByIdInput={async (input) => {
+            const target = await resolveUserTarget(input);
+            if (!target) {
+              throw new Error('لم يتم العثور على مستخدم بهذا الآي دي أو الرابط.');
+            }
+            const res = await addParticipantToPrivateCall({
+              call: privateCall.activeCallMeta!,
+              user,
+              profile: userProfile,
+              target: { uid: target.uid, displayName: target.displayName },
+            });
+            notify(
+              res.upgradedToMiniCommunity
+                ? `تمت إضافة ${target.displayName} وتحويل المكالمة إلى مجتمع صغير!`
+                : `تمت دعوة ${target.displayName} إلى المكالمة`
+            );
+          }}
+          onClose={() => setShowAddCallParticipant(false)}
+        />
+      )}
+
+      {(() => {
+        const incomingCall = activePrivateCalls.find(
+          (c) =>
+            c.id !== privateCall.activeCallId &&
+            c.id !== privateCall.joiningCallId &&
+            !dismissedCallIds.has(c.id) &&
+            !blockedUids.has(c.creatorId) &&
+            c.creatorId !== user.uid
+        );
+        if (!incomingCall) return null;
+        const friendMatch = friends.find((f) => f.uid === incomingCall.creatorId);
+        const callerProfile: UserProfile | null =
+          incomingCallerProfiles[incomingCall.creatorId] ||
+          (friendMatch
+            ? {
+                uid: friendMatch.uid,
+                numericId: friendMatch.numericId,
+                displayName: friendMatch.displayName,
+                photoURL: friendMatch.photoURL,
+                createdAt: friendMatch.createdAt,
+                updatedAt: friendMatch.createdAt,
+              }
+            : null);
+
+        return (
+          <IncomingCallModal
+            call={incomingCall}
+            callerProfile={callerProfile}
+            joining={privateCall.joiningCallId === incomingCall.id}
+            onAccept={() => handleJoinPrivateCall(incomingCall.id)}
+            onDecline={() =>
+              setDismissedCallIds((prev) => {
+                const next = new Set(prev);
+                next.add(incomingCall.id);
+                return next;
+              })
+            }
+          />
+        );
+      })()}
 
       {confirmState && (
         <ConfirmActionModal
