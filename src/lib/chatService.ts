@@ -1,24 +1,31 @@
 import type { User } from 'firebase/auth';
 import {
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
   increment,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { base64ToBlob, type PreparedChunkedMedia } from './mediaUtils';
 import type { ParsedMediaLink } from './musicUtils';
 import {
   FIXED_APP_NAME,
   VALIDATION_LIMITS,
   type AppSettings,
+  type AudioSettings,
   type BlockCategory,
+  type ChannelAccessRequest,
   type ChannelType,
+  type ChannelVisibility,
   type FriendRequest,
   type MemberRole,
   type MusicQueueItem,
@@ -607,6 +614,9 @@ export async function createChannel(params: {
   name: string;
   description: string;
   type?: ChannelType;
+  visibility?: ChannelVisibility;
+  allowedUids?: string[];
+  privilegedUids?: string[];
   user: User;
 }): Promise<string> {
   const cleanName = params.name
@@ -619,6 +629,10 @@ export async function createChannel(params: {
   const cleanDesc = params.description.trim().slice(0, VALIDATION_LIMITS.CHANNEL_DESC_MAX_LEN);
   const channelId = generateSafeId('ch', 12);
   const channelType: ChannelType = params.type === 'voice' ? 'voice' : 'text';
+  const visibility: ChannelVisibility =
+    params.visibility === 'private' || params.visibility === 'hidden' ? params.visibility : 'public';
+  const allowedUids = Array.from(new Set([params.user.uid, ...(params.allowedUids || [])])).slice(0, 50);
+  const privilegedUids = Array.from(new Set([params.user.uid, ...(params.privilegedUids || [])])).slice(0, 50);
   const path = `servers/${params.serverId}/channels/${channelId}`;
 
   try {
@@ -628,6 +642,9 @@ export async function createChannel(params: {
       name: cleanName,
       description: cleanDesc,
       type: channelType,
+      visibility,
+      allowedUids,
+      privilegedUids,
       messageCount: 0,
       createdBy: params.user.uid,
       createdAt: serverTimestamp(),
@@ -650,6 +667,117 @@ export async function deleteChannel(params: {
   }
 }
 
+async function uploadChannelFileChunks(params: {
+  serverId: string;
+  channelId: string;
+  media: PreparedChunkedMedia;
+  senderId: string;
+}): Promise<void> {
+  const { serverId, channelId, media, senderId } = params;
+  // Write chunks in batches of up to 8 to keep payloads comfortably sized
+  for (let i = 0; i < media.chunks.length; i += 8) {
+    const batch = writeBatch(db);
+    const slice = media.chunks.slice(i, i + 8);
+    slice.forEach((chunkData, offset) => {
+      const idx = i + offset;
+      batch.set(
+        doc(
+          db,
+          'servers',
+          serverId,
+          'channels',
+          channelId,
+          'fileChunks',
+          media.attachmentId,
+          'chunks',
+          String(idx)
+        ),
+        {
+          attachmentId: media.attachmentId,
+          chunkIndex: idx,
+          senderId,
+          data: chunkData,
+          createdAt: serverTimestamp(),
+        }
+      );
+    });
+    await batch.commit();
+  }
+}
+
+async function uploadDmFileChunks(params: {
+  dmId: string;
+  media: PreparedChunkedMedia;
+  senderId: string;
+}): Promise<void> {
+  const { dmId, media, senderId } = params;
+  for (let i = 0; i < media.chunks.length; i += 8) {
+    const batch = writeBatch(db);
+    const slice = media.chunks.slice(i, i + 8);
+    slice.forEach((chunkData, offset) => {
+      const idx = i + offset;
+      batch.set(
+        doc(
+          db,
+          'directMessages',
+          dmId,
+          'fileChunks',
+          media.attachmentId,
+          'chunks',
+          String(idx)
+        ),
+        {
+          attachmentId: media.attachmentId,
+          chunkIndex: idx,
+          senderId,
+          data: chunkData,
+          createdAt: serverTimestamp(),
+        }
+      );
+    });
+    await batch.commit();
+  }
+}
+
+const chunkedUrlCache = new Map<string, string>();
+
+export async function loadChunkedAttachmentUrl(params: {
+  scope: 'channel' | 'dm';
+  serverId?: string;
+  channelId?: string;
+  dmId?: string;
+  attachmentId: string;
+  mime: string;
+}): Promise<string> {
+  const cacheKey = `${params.scope}:${params.serverId || ''}:${params.channelId || ''}:${params.dmId || ''}:${params.attachmentId}`;
+  const cached = chunkedUrlCache.get(cacheKey);
+  if (cached) return cached;
+
+  const colRef =
+    params.scope === 'channel'
+      ? collection(
+          db,
+          'servers',
+          params.serverId!,
+          'channels',
+          params.channelId!,
+          'fileChunks',
+          params.attachmentId,
+          'chunks'
+        )
+      : collection(db, 'directMessages', params.dmId!, 'fileChunks', params.attachmentId, 'chunks');
+
+  const snap = await getDocs(query(colRef, orderBy('chunkIndex', 'asc')));
+  if (snap.empty) {
+    throw new Error('تعذّر العثور على بيانات المرفق.');
+  }
+  const base64 = snap.docs.map((d) => String(d.data().data || '')).join('');
+  const blob = base64ToBlob(base64, params.mime);
+  const url = URL.createObjectURL(blob);
+  chunkedUrlCache.set(cacheKey, url);
+  return url;
+}
+
 export async function sendMessage(params: {
   serverId: string;
   channelId: string;
@@ -664,14 +792,35 @@ export async function sendMessage(params: {
   isBot?: boolean;
   mediaLinkUrl?: string;
   mediaLinkTitle?: string;
+  attachment?: PreparedChunkedMedia;
+  voiceNote?: { media: PreparedChunkedMedia; durationSec: number };
 }): Promise<void> {
   const cleanText = params.text.trim().slice(0, VALIDATION_LIMITS.MESSAGE_TEXT_MAX_LEN);
   const cleanMediaUrl =
     params.mediaLinkUrl && /^https?:\/\/.+/.test(params.mediaLinkUrl.trim())
       ? params.mediaLinkUrl.trim().slice(0, VALIDATION_LIMITS.MEDIA_LINK_MAX_LEN)
       : '';
-  const hasMedia = Boolean(params.memeUrl || params.soundUrl || cleanMediaUrl);
+  const hasMedia = Boolean(
+    params.memeUrl || params.soundUrl || cleanMediaUrl || params.attachment || params.voiceNote
+  );
   if (!cleanText && !hasMedia) return;
+
+  if (params.attachment) {
+    await uploadChannelFileChunks({
+      serverId: params.serverId,
+      channelId: params.channelId,
+      media: params.attachment,
+      senderId: params.user.uid,
+    });
+  }
+  if (params.voiceNote) {
+    await uploadChannelFileChunks({
+      serverId: params.serverId,
+      channelId: params.channelId,
+      media: params.voiceNote.media,
+      senderId: params.user.uid,
+    });
+  }
 
   const messageId = generateSafeId('msg', 16);
   const path = `servers/${params.serverId}/channels/${params.channelId}/messages/${messageId}`;
@@ -682,6 +831,12 @@ export async function sendMessage(params: {
 
   const summaryText =
     cleanText ||
+    (params.voiceNote ? `رسالة صوتية (${params.voiceNote.durationSec} ث)` : '') ||
+    (params.attachment
+      ? params.attachment.mime.startsWith('image/')
+        ? `صورة: ${params.attachment.name}`
+        : `ملف: ${params.attachment.name}`
+      : '') ||
     (params.memeTitle ? `ميم: ${params.memeTitle}` : '') ||
     (params.soundTitle ? `مقطع صوتي: ${params.soundTitle}` : '') ||
     (params.mediaLinkTitle ? `رابط: ${params.mediaLinkTitle}` : '') ||
@@ -728,6 +883,26 @@ export async function sendMessage(params: {
             ...(params.soundDuration
               ? { soundDuration: Math.min(10, Math.max(0.1, Number(params.soundDuration))) }
               : {}),
+          }
+        : {}),
+      ...(params.attachment
+        ? {
+            attachmentId: params.attachment.attachmentId,
+            attachmentName: params.attachment.name,
+            attachmentMime: params.attachment.mime,
+            attachmentSize: params.attachment.size,
+            attachmentChunkCount: params.attachment.chunks.length,
+          }
+        : {}),
+      ...(params.voiceNote
+        ? {
+            voiceNoteId: params.voiceNote.media.attachmentId,
+            voiceNoteDuration: Math.min(
+              VALIDATION_LIMITS.MAX_VOICE_NOTE_DURATION_SEC,
+              Math.max(0.3, Number(params.voiceNote.durationSec))
+            ),
+            voiceNoteChunkCount: params.voiceNote.media.chunks.length,
+            voiceNoteMime: params.voiceNote.media.mime,
           }
         : {}),
       createdAt: serverTimestamp(),
@@ -1432,10 +1607,29 @@ export async function sendDirectMessage(params: {
   soundUrl?: string;
   soundTitle?: string;
   soundDuration?: number;
+  attachment?: PreparedChunkedMedia;
+  voiceNote?: { media: PreparedChunkedMedia; durationSec: number };
 }): Promise<void> {
   const cleanText = params.text.trim().slice(0, VALIDATION_LIMITS.MESSAGE_TEXT_MAX_LEN);
-  const hasMedia = Boolean(params.memeUrl || params.soundUrl);
+  const hasMedia = Boolean(
+    params.memeUrl || params.soundUrl || params.attachment || params.voiceNote
+  );
   if (!cleanText && !hasMedia) return;
+
+  if (params.attachment) {
+    await uploadDmFileChunks({
+      dmId: params.dmId,
+      media: params.attachment,
+      senderId: params.user.uid,
+    });
+  }
+  if (params.voiceNote) {
+    await uploadDmFileChunks({
+      dmId: params.dmId,
+      media: params.voiceNote.media,
+      senderId: params.user.uid,
+    });
+  }
 
   const messageId = generateSafeId('dm', 16);
   const notifId = generateSafeId('ntf', 14);
@@ -1445,6 +1639,12 @@ export async function sendDirectMessage(params: {
 
   const summaryText =
     cleanText ||
+    (params.voiceNote ? `رسالة صوتية (${params.voiceNote.durationSec} ث)` : '') ||
+    (params.attachment
+      ? params.attachment.mime.startsWith('image/')
+        ? `صورة: ${params.attachment.name}`
+        : `ملف: ${params.attachment.name}`
+      : '') ||
     (params.memeTitle ? `ميم: ${params.memeTitle}` : '') ||
     (params.soundTitle ? `مقطع صوتي: ${params.soundTitle}` : '') ||
     'مرفق';
@@ -1474,6 +1674,26 @@ export async function sendDirectMessage(params: {
           ...(params.soundDuration
             ? { soundDuration: Math.min(10, Math.max(0.1, Number(params.soundDuration))) }
             : {}),
+        }
+      : {}),
+    ...(params.attachment
+      ? {
+          attachmentId: params.attachment.attachmentId,
+          attachmentName: params.attachment.name,
+          attachmentMime: params.attachment.mime,
+          attachmentSize: params.attachment.size,
+          attachmentChunkCount: params.attachment.chunks.length,
+        }
+      : {}),
+    ...(params.voiceNote
+      ? {
+          voiceNoteId: params.voiceNote.media.attachmentId,
+          voiceNoteDuration: Math.min(
+            VALIDATION_LIMITS.MAX_VOICE_NOTE_DURATION_SEC,
+            Math.max(0.3, Number(params.voiceNote.durationSec))
+          ),
+          voiceNoteChunkCount: params.voiceNote.media.chunks.length,
+          voiceNoteMime: params.voiceNote.media.mime,
         }
       : {}),
     createdAt: serverTimestamp(),
@@ -1890,10 +2110,64 @@ export async function updateServerProfile(params: {
   batch.update(doc(db, 'users', params.uid, 'memberships', params.serverId), {
     serverName: cleanName,
     serverIconColor: cleanColor,
+    coverImage: cleanCover,
   });
 
   try {
     await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function setServerDisabled(params: {
+  serverId: string;
+  disabled: boolean;
+}): Promise<void> {
+  const path = `servers/${params.serverId}`;
+  try {
+    await updateDoc(doc(db, 'servers', params.serverId), {
+      disabled: params.disabled,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function resetServerState(params: {
+  serverId: string;
+  uid: string;
+  serverName: string;
+  user: User;
+  profile?: UserProfile | null;
+}): Promise<void> {
+  const path = `servers/${params.serverId}`;
+  const defaultColor = '#5865F2';
+  const newInvite = generateInviteCode(10);
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'invites', newInvite), {
+      code: newInvite,
+      serverId: params.serverId,
+      serverName: params.serverName.slice(0, VALIDATION_LIMITS.SERVER_NAME_MAX_LEN),
+      serverIconColor: defaultColor,
+      createdBy: params.uid,
+      active: true,
+      createdAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'servers', params.serverId), {
+      iconColor: defaultColor,
+      coverImage: '',
+      defaultInviteCode: newInvite,
+    });
+    batch.update(doc(db, 'users', params.uid, 'memberships', params.serverId), {
+      serverIconColor: defaultColor,
+      coverImage: '',
+    });
+    await batch.commit();
+    await stopServerMusic({ serverId: params.serverId, user: params.user, profile: params.profile }).catch(
+      () => {}
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -1915,6 +2189,27 @@ export async function setMemberRole(params: {
 
   try {
     await batch.commit();
+    // Sync privilegedUids across server channels so hidden/private channels reflect new VIPs immediately
+    try {
+      const [membersSnap, channelsSnap] = await Promise.all([
+        getDocs(collection(db, 'servers', params.serverId, 'members')),
+        getDocs(collection(db, 'servers', params.serverId, 'channels')),
+      ]);
+      const privilegedUids = membersSnap.docs
+        .map((d) => d.data() as { uid: string; role: MemberRole })
+        .filter((m) => m.role === 'owner' || m.role === 'vip')
+        .map((m) => m.uid)
+        .slice(0, 50);
+      if (privilegedUids.length > 0 && !channelsSnap.empty) {
+        const chBatch = writeBatch(db);
+        channelsSnap.docs.forEach((chDoc) => {
+          chBatch.update(chDoc.ref, { privilegedUids });
+        });
+        await chBatch.commit();
+      }
+    } catch {
+      // Ignore secondary sync error
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -2112,5 +2407,288 @@ export async function endPrivateCall(params: { callId: string }): Promise<void> 
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/* ---------------- Presence, Audio Settings, Blocked Servers, Channel Privacy & FCM ---------------- */
+
+export async function setUserPresence(params: {
+  uid: string;
+  online: boolean;
+  activeServerId?: string;
+}): Promise<void> {
+  try {
+    await setDoc(doc(db, 'presence', params.uid), {
+      uid: params.uid,
+      online: params.online,
+      ...(params.activeServerId ? { activeServerId: params.activeServerId } : {}),
+      lastSeenAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking heartbeat
+  }
+}
+
+export async function setServerActivePresence(params: {
+  serverId: string;
+  uid: string;
+  inVoice: boolean;
+}): Promise<void> {
+  try {
+    await setDoc(doc(db, 'servers', params.serverId, 'activePresence', params.uid), {
+      uid: params.uid,
+      inVoice: params.inVoice,
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking presence
+  }
+}
+
+export async function clearServerActivePresence(params: {
+  serverId: string;
+  uid: string;
+}): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'servers', params.serverId, 'activePresence', params.uid));
+  } catch {
+    // Ignore
+  }
+}
+
+export async function saveAudioSettings(params: {
+  uid: string;
+  settings: AudioSettings;
+}): Promise<void> {
+  const path = `users/${params.uid}/settings/audio`;
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'settings', 'audio'), {
+      noiseSuppression: Boolean(params.settings.noiseSuppression),
+      micDeviceId: (params.settings.micDeviceId || '').slice(0, 200),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function blockServer(params: {
+  uid: string;
+  server: {
+    serverId: string;
+    serverName: string;
+    serverIconColor: string;
+    coverImage?: string;
+  };
+}): Promise<void> {
+  const path = `users/${params.uid}/blockedServers/${params.server.serverId}`;
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'blockedServers', params.server.serverId), {
+      serverId: params.server.serverId,
+      serverName: params.server.serverName.trim().slice(0, VALIDATION_LIMITS.SERVER_NAME_MAX_LEN) || 'سيرفر',
+      serverIconColor: VALIDATION_LIMITS.HEX_COLOR_PATTERN.test(params.server.serverIconColor)
+        ? params.server.serverIconColor
+        : '#5865F2',
+      ...(params.server.coverImage
+        ? { coverImage: params.server.coverImage.slice(0, VALIDATION_LIMITS.SERVER_COVER_MAX_LEN) }
+        : {}),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function unblockServer(params: {
+  uid: string;
+  serverId: string;
+}): Promise<void> {
+  const path = `users/${params.uid}/blockedServers/${params.serverId}`;
+  try {
+    await deleteDoc(doc(db, 'users', params.uid, 'blockedServers', params.serverId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function updateChannelPrivacy(params: {
+  serverId: string;
+  channelId: string;
+  name: string;
+  description: string;
+  visibility: ChannelVisibility;
+  allowedUids: string[];
+  privilegedUids: string[];
+}): Promise<void> {
+  const path = `servers/${params.serverId}/channels/${params.channelId}`;
+  const cleanName = params.name
+    .trim()
+    .replace(/\s+/g, '-')
+    .slice(0, VALIDATION_LIMITS.CHANNEL_NAME_MAX_LEN);
+  if (!cleanName) {
+    throw new Error('اسم القناة مطلوب.');
+  }
+  const cleanDesc = params.description.trim().slice(0, VALIDATION_LIMITS.CHANNEL_DESC_MAX_LEN);
+  try {
+    await updateDoc(doc(db, 'servers', params.serverId, 'channels', params.channelId), {
+      name: cleanName,
+      description: cleanDesc,
+      visibility: params.visibility,
+      allowedUids: Array.from(new Set(params.allowedUids)).slice(0, 50),
+      privilegedUids: Array.from(new Set(params.privilegedUids)).slice(0, 50),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function requestChannelAccess(params: {
+  serverId: string;
+  serverName: string;
+  serverIconColor: string;
+  channelId: string;
+  channelName: string;
+  user: User;
+  profile?: UserProfile | null;
+  privilegedUids: string[];
+}): Promise<void> {
+  const requestId = `${params.channelId}__${params.user.uid}`;
+  const reqRef = doc(db, 'servers', params.serverId, 'channelAccessRequests', requestId);
+  const path = `servers/${params.serverId}/channelAccessRequests/${requestId}`;
+  const requesterName = safeDisplayName(params.user, params.profile);
+  const requesterPhotoURL = safePhotoURL(params.user, params.profile);
+
+  const existingSnap = await getDoc(reqRef);
+  if (existingSnap.exists()) {
+    const existing = existingSnap.data() as ChannelAccessRequest;
+    if (existing.status === 'pending') {
+      throw new Error('تم إرسال طلب الدخول مسبقًا، بانتظار موافقة المالك أو VIP.');
+    }
+    // Remove old approved/rejected doc before creating fresh pending request
+    await deleteDoc(reqRef).catch(() => {});
+  }
+
+  const batch = writeBatch(db);
+  batch.set(reqRef, {
+    id: requestId,
+    serverId: params.serverId,
+    channelId: params.channelId,
+    channelName: params.channelName.slice(0, VALIDATION_LIMITS.CHANNEL_NAME_MAX_LEN),
+    requesterUid: params.user.uid,
+    requesterName,
+    requesterPhotoURL,
+    status: 'pending',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  const targets = Array.from(new Set(params.privilegedUids)).filter(
+    (uid) => uid !== params.user.uid
+  );
+  targets.forEach((recipientUid) => {
+    const notifId = generateSafeId('ntf', 14);
+    batch.set(doc(db, 'users', recipientUid, 'notifications', notifId), {
+      id: notifId,
+      recipientId: recipientUid,
+      type: 'channel_access_request',
+      title: `طلب دخول إلى #${params.channelName}`.slice(0, 120),
+      body: `يطلب ${requesterName} الدخول إلى القناة الخاصة "${params.channelName}" في ${params.serverName}`.slice(
+        0,
+        240
+      ),
+      fromUid: params.user.uid,
+      fromName: requesterName,
+      fromPhotoURL: requesterPhotoURL,
+      serverId: params.serverId,
+      serverName: params.serverName.slice(0, VALIDATION_LIMITS.SERVER_NAME_MAX_LEN),
+      serverIconColor: params.serverIconColor,
+      channelId: params.channelId,
+      channelName: params.channelName.slice(0, VALIDATION_LIMITS.CHANNEL_NAME_MAX_LEN),
+      requestId,
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  });
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function respondChannelAccessRequest(params: {
+  serverId: string;
+  serverName: string;
+  serverIconColor: string;
+  request: ChannelAccessRequest;
+  approve: boolean;
+  reviewer: User;
+  reviewerProfile?: UserProfile | null;
+}): Promise<void> {
+  const path = `servers/${params.serverId}/channelAccessRequests/${params.request.id}`;
+  const reviewerName = safeDisplayName(params.reviewer, params.reviewerProfile);
+  const reviewerPhoto = safePhotoURL(params.reviewer, params.reviewerProfile);
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'servers', params.serverId, 'channelAccessRequests', params.request.id), {
+    status: params.approve ? 'approved' : 'rejected',
+    reviewedBy: params.reviewer.uid,
+    updatedAt: serverTimestamp(),
+  });
+
+  if (params.approve) {
+    batch.update(doc(db, 'servers', params.serverId, 'channels', params.request.channelId), {
+      allowedUids: arrayUnion(params.request.requesterUid),
+    });
+
+    const notifId = generateSafeId('ntf', 14);
+    batch.set(doc(db, 'users', params.request.requesterUid, 'notifications', notifId), {
+      id: notifId,
+      recipientId: params.request.requesterUid,
+      type: 'channel_access_approved',
+      title: `تمت الموافقة على دخولك إلى #${params.request.channelName}`.slice(0, 120),
+      body: `وافق ${reviewerName} على طلب دخولك إلى "${params.request.channelName}" في ${params.serverName}`.slice(
+        0,
+        240
+      ),
+      fromUid: params.reviewer.uid,
+      fromName: reviewerName,
+      fromPhotoURL: reviewerPhoto,
+      serverId: params.serverId,
+      serverName: params.serverName.slice(0, VALIDATION_LIMITS.SERVER_NAME_MAX_LEN),
+      serverIconColor: params.serverIconColor,
+      channelId: params.request.channelId,
+      channelName: params.request.channelName.slice(0, VALIDATION_LIMITS.CHANNEL_NAME_MAX_LEN),
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveFcmToken(params: {
+  uid: string;
+  token: string;
+}): Promise<void> {
+  const cleanToken = params.token.trim();
+  if (!cleanToken) return;
+  // Deterministic safe doc ID derived from token suffix/hash
+  const tokenId = `tok_${cleanToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48)}`;
+  const path = `users/${params.uid}/fcmTokens/${tokenId}`;
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'fcmTokens', tokenId), {
+      token: cleanToken.slice(0, 1024),
+      uid: params.uid,
+      platform: (navigator.platform || 'web').slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

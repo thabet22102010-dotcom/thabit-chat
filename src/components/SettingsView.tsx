@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import {
   ArrowLeftRight,
   Ban,
+  BellRing,
   Camera,
   Check,
   Copy,
@@ -11,13 +12,16 @@ import {
   Link2,
   Lock,
   LogOut,
+  Mic,
   Moon,
   Music,
   Palette,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
+  Server,
   ShieldBan,
   Sliders,
   Sparkles,
@@ -37,7 +41,9 @@ import {
   FIXED_APP_NAME,
   VALIDATION_LIMITS,
   type AppSettings,
+  type AudioSettings,
   type BlockCategory,
+  type BlockedServer,
   type SavedRecentAccount,
   type SoundClip,
   type UserBlock,
@@ -46,26 +52,32 @@ import {
   type UserProfile,
 } from '../types/chat';
 
-type SettingsTab = 'account' | 'appearance' | 'blocks' | 'media';
+type SettingsTab = 'account' | 'appearance' | 'audio' | 'blocks' | 'media';
 
 interface SettingsViewProps {
   user: User;
   userProfile: UserProfile | null;
   appSettings: AppSettings;
+  audioSettings: AudioSettings;
   isDark: boolean;
   onToggleTheme: () => void;
   recentAccounts: SavedRecentAccount[];
   friends: UserFriend[];
   blocks: UserBlock[];
+  blockedServers: BlockedServer[];
   userMemes: UserMeme[];
   userSounds: SoundClip[];
+  pushPermission: NotificationPermission | 'unsupported';
+  onEnablePushNotifications: () => Promise<void>;
   onUpdateProfile: (displayName: string, photoURL: string) => Promise<void>;
   onSwitchAccount: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onSaveAppSettings: (next: AppSettings) => Promise<void>;
+  onSaveAudioSettings: (next: AudioSettings) => Promise<void>;
   onBlockByInput: (input: string, category: BlockCategory) => Promise<void>;
   onBlockFriend: (friend: UserFriend) => Promise<void>;
   onUnblockUser: (targetUid: string) => Promise<void>;
+  onUnblockServer: (serverId: string) => Promise<void>;
   onAddMeme: (title: string, imageDataUrl: string) => Promise<void>;
   onDeleteMeme: (memeId: string) => Promise<void>;
   onAddSound: (title: string, audioDataUrl: string, durationSec: number) => Promise<void>;
@@ -78,20 +90,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   user,
   userProfile,
   appSettings,
+  audioSettings,
   isDark,
   onToggleTheme,
   recentAccounts,
   friends,
   blocks,
+  blockedServers,
   userMemes,
   userSounds,
+  pushPermission,
+  onEnablePushNotifications,
   onUpdateProfile,
   onSwitchAccount,
   onSignOut,
   onSaveAppSettings,
+  onSaveAudioSettings,
   onBlockByInput,
   onBlockFriend,
   onUnblockUser,
+  onUnblockServer,
   onAddMeme,
   onDeleteMeme,
   onAddSound,
@@ -100,6 +118,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onNotify,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('account');
+  const [micDevices, setMicDevices] = useState<{ deviceId: string; label: string }[]>([]);
+  const [refreshingMics, setRefreshingMics] = useState(false);
+  const [enablingPush, setEnablingPush] = useState(false);
+
+  const loadAudioInputDevices = async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    setRefreshingMics(true);
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const inputs = devices
+        .filter((d) => d.kind === 'audioinput')
+        .map((d, idx) => ({
+          deviceId: d.deviceId,
+          label: d.label?.trim() || `ميكروفون ${idx + 1}`,
+        }));
+      setMicDevices(inputs);
+    } catch {
+      // Ignore enumerate restriction
+    } finally {
+      setRefreshingMics(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'audio') {
+      loadAudioInputDevices();
+    }
+  }, [activeTab]);
 
   // Account state
   const [displayName, setDisplayName] = useState(
@@ -307,7 +353,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {[
           { id: 'account' as const, label: 'الحساب والهوية', icon: UserCheck },
           { id: 'appearance' as const, label: 'الخلفية والمظهر', icon: Palette },
-          { id: 'blocks' as const, label: `إدارة الحظر (${blocks.length})`, icon: ShieldBan },
+          { id: 'audio' as const, label: 'الصوت والإشعارات', icon: Mic },
+          { id: 'blocks' as const, label: `إدارة الحظر (${blocks.length + blockedServers.length})`, icon: ShieldBan },
           {
             id: 'media' as const,
             label: `الميمز والأصوات (${userMemes.length}/${userSounds.length})`,
@@ -743,6 +790,172 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </form>
           )}
 
+          {activeTab === 'audio' && (
+            <div className="space-y-5">
+              {/* Audio & Noise Suppression Settings */}
+              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500 shrink-0">
+                    <Mic className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-base font-bold">
+                      إعدادات المايكروفون وعزل الضوضاء
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      تُطبّق فورًا على القنوات الصوتية والمكالمات الخاصة دون طلب إذن تلقائي عند فتح التطبيق.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Noise Suppression Toggle */}
+                <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold">عزل الضوضاء (Noise Suppression)</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      يقلل الضجيج المحيط أثناء التحدث في المكالمات الصوتية (مفعّل افتراضيًا).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={audioSettings.noiseSuppression}
+                    onClick={async () => {
+                      const next = {
+                        ...audioSettings,
+                        noiseSuppression: !audioSettings.noiseSuppression,
+                      };
+                      await onSaveAudioSettings(next);
+                      onNotify(
+                        next.noiseSuppression
+                          ? 'تم تفعيل عزل الضوضاء'
+                          : 'تم إيقاف عزل الضوضاء'
+                      );
+                    }}
+                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      audioSettings.noiseSuppression
+                        ? 'bg-emerald-600'
+                        : 'bg-slate-300 dark:bg-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        audioSettings.noiseSuppression ? '-translate-x-6' : '-translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Microphone Selector */}
+                <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="mic-device-select"
+                      className="text-xs font-bold text-slate-700 dark:text-slate-200"
+                    >
+                      اختيار المايكروفون
+                    </label>
+                    <button
+                      type="button"
+                      onClick={loadAudioInputDevices}
+                      disabled={refreshingMics}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      <RefreshCw className={`h-3 w-3 ${refreshingMics ? 'animate-spin' : ''}`} />
+                      <span>تحديث القائمة</span>
+                    </button>
+                  </div>
+                  <select
+                    id="mic-device-select"
+                    value={audioSettings.micDeviceId}
+                    onChange={async (e) => {
+                      await onSaveAudioSettings({
+                        ...audioSettings,
+                        micDeviceId: e.target.value,
+                      });
+                      onNotify('تم حفظ اختيار المايكروفون وتطبيقه');
+                    }}
+                    className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="">المايكروفون الافتراضي للنظام</option>
+                    {micDevices.map((d) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    ملاحظة: قد تظهر أسماء الأجهزة كاملةً بعد منح المتصفح إذن المايكروفون أثناء أول مكالمة أو تسجيل صوتي.
+                  </p>
+                </div>
+              </section>
+
+              {/* Firebase Cloud Messaging Push Notifications */}
+              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500 shrink-0">
+                      <BellRing className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h2 className="font-display text-base font-bold">
+                        الإشعارات الفورية (FCM)
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        تنبيهات المكالمات الواردة والرسائل حتى عند تصغير التطبيق.
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                      pushPermission === 'granted'
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : pushPermission === 'denied'
+                        ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                        : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {pushPermission === 'granted'
+                      ? 'مفعّلة'
+                      : pushPermission === 'denied'
+                      ? 'مرفوضة من المتصفح'
+                      : pushPermission === 'unsupported'
+                      ? 'غير مدعومة'
+                      : 'غير مفعّلة'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg">
+                    اضغط «تفعيل الإشعارات» لتسجيل جهازك لاستقبال تنبيهات المكالمات والرسائل عبر خدمة الإشعارات.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={enablingPush || pushPermission === 'unsupported'}
+                    onClick={async () => {
+                      setEnablingPush(true);
+                      try {
+                        await onEnablePushNotifications();
+                      } finally {
+                        setEnablingPush(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <BellRing className="h-3.5 w-3.5" />
+                    <span>
+                      {enablingPush
+                        ? 'جارٍ التفعيل...'
+                        : pushPermission === 'granted'
+                        ? 'تحديث ربط الإشعارات'
+                        : 'تفعيل الإشعارات'}
+                    </span>
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
+
           {activeTab === 'blocks' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* List 1: Blocked People / Users */}
@@ -933,6 +1146,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           onClick={async () => {
                             await onUnblockUser(b.uid);
                             onNotify(`تم رفع الحظر عن ${b.displayName}`);
+                          }}
+                          className="rounded-lg border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          إلغاء الحظر
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* List 3: Blocked Servers */}
+              <section className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/15 text-red-500 shrink-0">
+                    <Server className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-base font-bold">
+                      قائمة السيرفرات المحظورة ({blockedServers.length})
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      السيرفرات التي قمت بحظرها لا تظهر في الشاشة الرئيسية أو شريط التنقل حتى تفك حظرها هنا.
+                    </p>
+                  </div>
+                </div>
+
+                {blockedServers.length === 0 ? (
+                  <p className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                    لا توجد سيرفرات محظورة حاليًا. يمكنك حظر أي سيرفر بالضغط المطوّل أو كلك يمين عليه في الشاشة الرئيسية.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto">
+                    {blockedServers.map((srv) => (
+                      <div
+                        key={srv.serverId}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-3"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            style={{ backgroundColor: srv.serverIconColor || '#5865F2' }}
+                            className="h-9 w-9 rounded-xl overflow-hidden flex items-center justify-center text-sm font-bold text-white shrink-0"
+                          >
+                            {srv.coverImage ? (
+                              <img
+                                src={srv.coverImage}
+                                alt={srv.serverName}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              srv.serverName.charAt(0)
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold truncate">{srv.serverName}</p>
+                            <p className="text-[10px] font-mono text-slate-500 truncate" dir="ltr">
+                              {srv.serverId}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await onUnblockServer(srv.serverId);
+                            onNotify(`تم إلغاء حظر سيرفر ${srv.serverName}`);
                           }}
                           className="rounded-lg border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
                         >

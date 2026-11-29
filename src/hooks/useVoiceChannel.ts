@@ -17,7 +17,9 @@ import {
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { clearPendingVoiceMove, safeDisplayName, safePhotoURL } from '../lib/chatService';
 import {
+  DEFAULT_AUDIO_SETTINGS,
   VALIDATION_LIMITS,
+  type AudioSettings,
   type ServerMember,
   type UserProfile,
   type VoiceParticipant,
@@ -94,7 +96,8 @@ interface IceCandidateDoc {
 export function useVoiceChannel(
   user: User | null,
   userProfile?: UserProfile | null,
-  peerVolumes: Record<string, number> = {}
+  peerVolumes: Record<string, number> = {},
+  audioSettings: AudioSettings = DEFAULT_AUDIO_SETTINGS
 ) {
   const [activeVoice, setActiveVoice] = useState<ActiveVoiceSession | null>(null);
   const [joiningChannelId, setJoiningChannelId] = useState<string | null>(null);
@@ -115,6 +118,7 @@ export function useVoiceChannel(
   const activeVoiceRef = useRef<ActiveVoiceSession | null>(null);
   const userProfileRef = useRef<UserProfile | null | undefined>(userProfile);
   const peerVolumesRef = useRef<Record<string, number>>(peerVolumes);
+  const audioSettingsRef = useRef<AudioSettings>(audioSettings);
   const localAudioStreamRef = useRef<MediaStream | null>(null);
   const localCameraStreamRef = useRef<MediaStream | null>(null);
   const localScreenStreamRef = useRef<MediaStream | null>(null);
@@ -156,6 +160,69 @@ export function useVoiceChannel(
       }
     });
   }, [peerVolumes]);
+
+  useEffect(() => {
+    const prev = audioSettingsRef.current;
+    audioSettingsRef.current = audioSettings;
+    if (!activeVoiceRef.current || !localAudioStreamRef.current || !user) return;
+    if (
+      prev.noiseSuppression === audioSettings.noiseSuppression &&
+      prev.micDeviceId === audioSettings.micDeviceId
+    ) {
+      return;
+    }
+
+    const deviceChanged = prev.micDeviceId !== audioSettings.micDeviceId;
+    const currentTrack = localAudioStreamRef.current.getAudioTracks()[0];
+
+    const replaceMicStream = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) return;
+      try {
+        const nextStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: audioSettings.noiseSuppression,
+            autoGainControl: true,
+            ...(audioSettings.micDeviceId ? { deviceId: { ideal: audioSettings.micDeviceId } } : {}),
+          },
+        });
+        const nextTrack = nextStream.getAudioTracks()[0];
+        if (!nextTrack) {
+          nextStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        const effectiveMuted =
+          isMutedRef.current ||
+          isDeafenedRef.current ||
+          serverMutedRef.current ||
+          serverDeafenedRef.current;
+        nextTrack.enabled = !effectiveMuted;
+
+        const oldStream = localAudioStreamRef.current;
+        localAudioStreamRef.current = nextStream;
+        peersRef.current.forEach((peer) => {
+          peer.audioSender?.replaceTrack(nextTrack).catch(() => {});
+        });
+        oldStream?.getTracks().forEach((t) => t.stop());
+      } catch {
+        // Keep current mic stream if switch fails
+      }
+    };
+
+    if (!deviceChanged && currentTrack && typeof currentTrack.applyConstraints === 'function') {
+      currentTrack
+        .applyConstraints({
+          echoCancellation: true,
+          noiseSuppression: audioSettings.noiseSuppression,
+          autoGainControl: true,
+        })
+        .catch(() => {
+          replaceMicStream();
+        });
+    } else {
+      replaceMicStream();
+    }
+  }, [audioSettings.noiseSuppression, audioSettings.micDeviceId, user]);
 
   const clearError = useCallback(() => setErrorMessage(null), []);
 
@@ -797,8 +864,11 @@ export function useVoiceChannel(
           stream = await navigator.mediaDevices.getUserMedia({
             audio: {
               echoCancellation: true,
-              noiseSuppression: true,
+              noiseSuppression: audioSettingsRef.current.noiseSuppression,
               autoGainControl: true,
+              ...(audioSettingsRef.current.micDeviceId
+                ? { deviceId: { ideal: audioSettingsRef.current.micDeviceId } }
+                : {}),
             },
           });
         } catch (err) {

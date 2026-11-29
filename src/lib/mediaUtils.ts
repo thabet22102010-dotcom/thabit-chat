@@ -249,3 +249,254 @@ export function playAudioDataUrl(dataUrl: string, volumePercent = 100): HTMLAudi
     return null;
   }
 }
+
+export interface PreparedChunkedMedia {
+  attachmentId: string;
+  name: string;
+  mime: string;
+  size: number;
+  chunks: string[];
+}
+
+export function generateAttachmentId(prefix = 'att'): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < 12; i++) {
+    out += chars[bytes[i] % chars.length];
+  }
+  return `${prefix}_${out}`;
+}
+
+export function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
+}
+
+export function base64ToBlob(base64: string, mime: string): Blob {
+  const binary = atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime || 'application/octet-stream' });
+}
+
+export function sliceBase64IntoChunks(base64: string): string[] {
+  const chunkLen = VALIDATION_LIMITS.FILE_CHUNK_BASE64_LEN;
+  const chunks: string[] = [];
+  for (let i = 0; i < base64.length; i += chunkLen) {
+    chunks.push(base64.slice(i, i + chunkLen));
+  }
+  return chunks;
+}
+
+export async function prepareFileForChunkedUpload(file: File): Promise<PreparedChunkedMedia> {
+  if (file.size <= 0) {
+    throw new Error('الملف المحدد فارغ.');
+  }
+  if (file.size > VALIDATION_LIMITS.MAX_FILE_SIZE_BYTES) {
+    const maxMb = (VALIDATION_LIMITS.MAX_FILE_SIZE_BYTES / (1024 * 1024)).toFixed(0);
+    throw new Error(`حجم الملف يتجاوز الحد الأقصى المسموح به (${maxMb} ميجابايت).`);
+  }
+
+  const buffer = await file.arrayBuffer();
+  const base64 = arrayBufferToBase64(buffer);
+  const chunks = sliceBase64IntoChunks(base64);
+  if (chunks.length > VALIDATION_LIMITS.MAX_FILE_CHUNKS) {
+    throw new Error('حجم الملف يتجاوز الحد الأقصى المسموح به للرفع.');
+  }
+
+  return {
+    attachmentId: generateAttachmentId('file'),
+    name: file.name.trim().slice(0, 200) || 'file',
+    mime: (file.type || 'application/octet-stream').slice(0, 120),
+    size: file.size,
+    chunks,
+  };
+}
+
+export async function prepareVoiceBlobForUpload(
+  blob: Blob
+): Promise<PreparedChunkedMedia> {
+  if (blob.size <= 0) {
+    throw new Error('التسجيل الصوتي قصير جدًا أو فارغ.');
+  }
+  if (blob.size > VALIDATION_LIMITS.MAX_FILE_SIZE_BYTES) {
+    throw new Error('حجم التسجيل الصوتي يتجاوز الحد الأقصى (5 ميجابايت).');
+  }
+  const buffer = await blob.arrayBuffer();
+  const base64 = arrayBufferToBase64(buffer);
+  const chunks = sliceBase64IntoChunks(base64);
+  if (chunks.length > VALIDATION_LIMITS.MAX_FILE_CHUNKS) {
+    throw new Error('مدة أو حجم التسجيل الصوتي كبير جدًا.');
+  }
+  return {
+    attachmentId: generateAttachmentId('vnote'),
+    name: 'voice-message.webm',
+    mime: (blob.type || 'audio/webm').slice(0, 120),
+    size: blob.size,
+    chunks,
+  };
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export interface TextSegment {
+  type: 'text' | 'url';
+  value: string;
+  href?: string;
+}
+
+const URL_REGEX = /((?:https?:\/\/|www\.)[^\s<>"'`]+)/gi;
+
+export function splitTextWithUrls(text: string): TextSegment[] {
+  if (!text) return [];
+  const segments: TextSegment[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  URL_REGEX.lastIndex = 0;
+
+  while ((match = URL_REGEX.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({ type: 'text', value: text.slice(lastIndex, match.index) });
+    }
+    let rawUrl = match[0];
+    // Trim trailing punctuation like .,!?)]
+    let trailing = '';
+    while (rawUrl.length > 1 && /[.,!?;:)\]]$/.test(rawUrl)) {
+      trailing = rawUrl.slice(-1) + trailing;
+      rawUrl = rawUrl.slice(0, -1);
+    }
+    const href = rawUrl.toLowerCase().startsWith('www.') ? `https://${rawUrl}` : rawUrl;
+    if (/^https?:\/\//i.test(href)) {
+      segments.push({ type: 'url', value: rawUrl, href });
+    } else {
+      segments.push({ type: 'text', value: rawUrl });
+    }
+    if (trailing) {
+      segments.push({ type: 'text', value: trailing });
+    }
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex < text.length) {
+    segments.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+  return segments;
+}
+
+export interface ActiveVoiceRecorder {
+  stop: () => Promise<{ blob: Blob; durationSec: number }>;
+  cancel: () => void;
+}
+
+export async function startVoiceNoteRecorder(options?: {
+  noiseSuppression?: boolean;
+  micDeviceId?: string;
+}): Promise<ActiveVoiceRecorder> {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('المتصفح لا يدعم تسجيل الصوت.');
+  }
+  if (typeof MediaRecorder === 'undefined') {
+    throw new Error('المتصفح لا يدعم MediaRecorder لتسجيل الصوت.');
+  }
+
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: options?.noiseSuppression ?? true,
+      autoGainControl: true,
+      ...(options?.micDeviceId ? { deviceId: { ideal: options.micDeviceId } } : {}),
+    },
+  });
+
+  const preferredTypes = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/ogg;codecs=opus',
+    'audio/mp4',
+  ];
+  const supportedType = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+  const recorder = supportedType
+    ? new MediaRecorder(stream, { mimeType: supportedType })
+    : new MediaRecorder(stream);
+
+  const chunks: BlobPart[] = [];
+  const startedAt = Date.now();
+  let cancelled = false;
+
+  recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) {
+      chunks.push(e.data);
+    }
+  };
+
+  recorder.start(150);
+
+  const stopTracks = () => {
+    stream.getTracks().forEach((t) => {
+      try {
+        t.stop();
+      } catch {
+        // Ignore
+      }
+    });
+  };
+
+  return {
+    stop: () =>
+      new Promise((resolve, reject) => {
+        if (cancelled) {
+          stopTracks();
+          reject(new Error('تم إلغاء التسجيل.'));
+          return;
+        }
+        recorder.onstop = () => {
+          stopTracks();
+          const elapsed = Math.max(0.4, Number(((Date.now() - startedAt) / 1000).toFixed(1)));
+          const mime = recorder.mimeType || supportedType || 'audio/webm';
+          const blob = new Blob(chunks, { type: mime });
+          if (blob.size < 256 || elapsed < 0.3) {
+            reject(new Error('استمر بالضغط على زر المايكروفون لتسجيل رسالة صوتية.'));
+            return;
+          }
+          resolve({ blob, durationSec: elapsed });
+        };
+        recorder.onerror = () => {
+          stopTracks();
+          reject(new Error('حدث خطأ أثناء تسجيل الرسالة الصوتية.'));
+        };
+        if (recorder.state !== 'inactive') {
+          recorder.stop();
+        } else {
+          stopTracks();
+          reject(new Error('انتهى التسجيل مسبقًا.'));
+        }
+      }),
+    cancel: () => {
+      cancelled = true;
+      try {
+        if (recorder.state !== 'inactive') {
+          recorder.stop();
+        }
+      } catch {
+        // Ignore
+      }
+      stopTracks();
+    },
+  };
+}

@@ -5,23 +5,42 @@ import {
   HeadphoneOff,
   Headphones,
   Maximize2,
+  MessageSquare,
   Mic,
   MicOff,
   Minimize2,
   Monitor,
   MonitorOff,
   Music,
+  Paperclip,
   PhoneOff,
+  SendHorizontal,
   Sliders,
+  Sparkles,
   SwitchCamera,
+  Trash2,
   Video,
   VideoOff,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
+import {
+  HoldToRecordMicButton,
+  MessageAttachmentView,
+  RenderLinkedText,
+} from './RichMessageContent';
+import { useLongPress } from './UserContextMenu';
 import type { RemotePeerMedia } from '../hooks/useVoiceChannel';
-import { VALIDATION_LIMITS, type SoundClip, type VoiceParticipant } from '../types/chat';
+import { prepareFileForChunkedUpload, type PreparedChunkedMedia } from '../lib/mediaUtils';
+import {
+  VALIDATION_LIMITS,
+  type AudioSettings,
+  type ChatMessage,
+  type SoundClip,
+  type UserMeme,
+  type VoiceParticipant,
+} from '../types/chat';
 
 interface StreamVideoProps {
   stream: MediaStream | null;
@@ -76,6 +95,8 @@ export const StreamVideo: React.FC<StreamVideoProps> = ({
 };
 
 interface VoiceStageProps {
+  serverId: string;
+  channelId: string;
   channelName: string;
   currentUid: string;
   participants: VoiceParticipant[];
@@ -92,6 +113,20 @@ interface VoiceStageProps {
   localScreenStream: MediaStream | null;
   remoteMediaMap: Record<string, RemotePeerMedia>;
   soundClips: SoundClip[];
+  channelMessages: ChatMessage[];
+  memes: UserMeme[];
+  audioSettings: AudioSettings;
+  isPrivileged: boolean;
+  onSendVoiceMessage: (payload: {
+    text: string;
+    memeUrl?: string;
+    memeTitle?: string;
+    attachment?: PreparedChunkedMedia;
+    voiceNote?: { media: PreparedChunkedMedia; durationSec: number };
+  }) => Promise<void>;
+  onDeleteVoiceMessage: (messageId: string) => Promise<void>;
+  onNotify: (msg: string) => void;
+  formatTime: (ts: ChatMessage['createdAt']) => string;
   onToggleMute: () => void;
   onToggleDeafen: () => void;
   onToggleCamera: () => void;
@@ -99,6 +134,10 @@ interface VoiceStageProps {
   onToggleScreenShare: () => void;
   onPlaySound: (clip: SoundClip) => void;
   onSelectParticipant: (uid: string) => void;
+  onOpenUserContextMenu?: (
+    pos: { clientX: number; clientY: number },
+    participant: VoiceParticipant
+  ) => void;
   onLeave: () => void;
 }
 
@@ -115,9 +154,12 @@ interface MediaTile {
   isDeafened: boolean;
   serverMuted: boolean;
   serverDeafened: boolean;
+  participant: VoiceParticipant;
 }
 
 export const VoiceStage: React.FC<VoiceStageProps> = ({
+  serverId,
+  channelId,
   channelName,
   currentUid,
   participants,
@@ -134,6 +176,14 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
   localScreenStream,
   remoteMediaMap,
   soundClips,
+  channelMessages,
+  memes,
+  audioSettings,
+  isPrivileged,
+  onSendVoiceMessage,
+  onDeleteVoiceMessage,
+  onNotify,
+  formatTime,
   onToggleMute,
   onToggleDeafen,
   onToggleCamera,
@@ -141,11 +191,24 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
   onToggleScreenShare,
   onPlaySound,
   onSelectParticipant,
+  onOpenUserContextMenu,
   onLeave,
 }) => {
   const [expanded, setExpanded] = useState(true);
   const [showSoundboard, setShowSoundboard] = useState(false);
+  const [showLinkedChat, setShowLinkedChat] = useState(false);
+  const [showMemes, setShowMemes] = useState(false);
+  const [chatText, setChatText] = useState('');
+  const [sendingChat, setSendingChat] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [spotlightKey, setSpotlightKey] = useState<string | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (showLinkedChat) {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [showLinkedChat, channelMessages.length]);
 
   const tiles: MediaTile[] = [];
   for (const p of participants) {
@@ -182,6 +245,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
         isDeafened: pDeafened,
         serverMuted: pServerMuted,
         serverDeafened: pServerDeafened,
+        participant: p,
       });
     }
 
@@ -198,6 +262,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
       isDeafened: pDeafened,
       serverMuted: pServerMuted,
       serverDeafened: pServerDeafened,
+      participant: p,
     });
   }
 
@@ -318,6 +383,25 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
           >
             <Music className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">الأصوات</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowLinkedChat((c) => !c)}
+            title="دردشة القناة الصوتية"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
+              showLinkedChat
+                ? 'bg-indigo-600 text-white'
+                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+            }`}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>دردشة الصوت</span>
+            {channelMessages.length > 0 && (
+              <span className="rounded-full bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-mono tabular-nums">
+                {channelMessages.length}
+              </span>
+            )}
           </button>
 
           <button
@@ -497,49 +581,274 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                 const pDeafened = isLocal ? isDeafened : p.isDeafened;
                 const localVol = peerVolumes[p.uid] ?? 100;
                 return (
-                  <button
+                  <VoiceParticipantChip
                     key={p.uid}
-                    type="button"
+                    participant={p}
+                    isLocal={isLocal}
+                    speaking={speaking}
+                    pMuted={pMuted}
+                    pDeafened={pDeafened}
+                    localVol={localVol}
                     onClick={() => !isLocal && onSelectParticipant(p.uid)}
-                    title={isLocal ? p.displayName : `اضغط للتحكم بصوت ${p.displayName} (${localVol}%)`}
-                    className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition-all ${
-                      isLocal ? 'cursor-default' : 'cursor-pointer hover:border-indigo-400/50'
-                    } ${
-                      speaking
-                        ? 'ring-2 ring-emerald-400 bg-emerald-500/15 text-slate-900 dark:text-white font-semibold'
-                        : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    <Avatar
-                      src={p.photoURL}
-                      name={p.displayName}
-                      size="sm"
-                      className={`!h-6 !w-6 !text-[10px] ${
-                        speaking ? 'ring-2 ring-emerald-400' : ''
-                      }`}
-                    />
-                    <span className="max-w-[110px] truncate">{p.displayName}</span>
-                    {!isLocal && localVol !== 100 && (
-                      <span className="font-mono text-[10px] text-indigo-500 dark:text-indigo-300">
-                        {localVol}%
-                      </span>
-                    )}
-                    {(pMuted || pDeafened) && (
-                      <MicOff className="h-3.5 w-3.5 text-red-400 shrink-0" aria-label="المايك مكتوم" />
-                    )}
-                    {pDeafened && (
-                      <HeadphoneOff
-                        className="h-3.5 w-3.5 text-red-400 shrink-0"
-                        aria-label="معزول الصوت"
-                      />
-                    )}
-                  </button>
+                    onContext={(pos) => onOpenUserContextMenu?.(pos, p)}
+                  />
                 );
               })}
             </div>
           )}
         </div>
       )}
+
+      {/* Linked Voice Channel Text Chat */}
+      {showLinkedChat && (
+        <div className="border-t border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#141821] px-4 py-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+              <MessageSquare className="h-3.5 w-3.5 text-indigo-500" />
+              <span>دردشة القناة الصوتية: {channelName}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowLinkedChat(false)}
+              className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+            >
+              إخفاء
+            </button>
+          </div>
+
+          <div className="max-h-56 overflow-y-auto space-y-2.5 rounded-xl border border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#0D1119] p-3">
+            {channelMessages.length === 0 ? (
+              <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-4">
+                لا توجد رسائل في دردشة هذه القناة الصوتية بعد.
+              </p>
+            ) : (
+              channelMessages.map((msg) => {
+                const canDel = msg.senderId === currentUid || isPrivileged;
+                return (
+                  <div
+                    key={msg.id}
+                    className="group flex items-start justify-between gap-2 rounded-lg p-1.5 hover:bg-slate-200/60 dark:hover:bg-white/[0.04]"
+                  >
+                    <div className="flex items-start gap-2 min-w-0 flex-1">
+                      <Avatar src={msg.senderPhotoURL} name={msg.senderName} size="sm" className="!h-7 !w-7" />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-bold text-slate-900 dark:text-white">
+                            {msg.senderName}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500">
+                            {formatTime(msg.createdAt)}
+                          </span>
+                        </div>
+                        {msg.text && <RenderLinkedText text={msg.text} className="!text-xs" />}
+                        {msg.memeUrl && (
+                          <img
+                            src={msg.memeUrl}
+                            alt={msg.memeTitle || 'ميم'}
+                            className="max-w-[180px] max-h-36 rounded-lg object-contain border border-slate-200 dark:border-white/10"
+                          />
+                        )}
+                        <MessageAttachmentView
+                          message={msg}
+                          scope="channel"
+                          serverId={serverId}
+                          channelId={channelId}
+                        />
+                      </div>
+                    </div>
+                    {canDel && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteVoiceMessage(msg.id)}
+                        aria-label="حذف الرسالة"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+            <div ref={chatEndRef} />
+          </div>
+
+          {showMemes && (
+            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0D1119] p-2 max-h-36 overflow-y-auto">
+              {memes.length === 0 ? (
+                <p className="text-[11px] text-slate-500">لا توجد ميمز في مكتبتك.</p>
+              ) : (
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                  {memes.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={async () => {
+                        setShowMemes(false);
+                        await onSendVoiceMessage({
+                          text: chatText.trim(),
+                          memeUrl: m.imageDataUrl,
+                          memeTitle: m.title,
+                        });
+                        setChatText('');
+                      }}
+                      className="rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 hover:border-indigo-500 cursor-pointer"
+                    >
+                      <img src={m.imageDataUrl} alt={m.title} className="w-full h-12 object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const trimmed = chatText.trim();
+              if (!trimmed || sendingChat) return;
+              setSendingChat(true);
+              setChatText('');
+              try {
+                await onSendVoiceMessage({ text: trimmed });
+              } finally {
+                setSendingChat(false);
+              }
+            }}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0D1119] px-2.5 py-1.5"
+          >
+            <label
+              htmlFor={`voice-file-${channelId}`}
+              title="إرفاق صورة أو ملف (≤ 5 ميجا)"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <Paperclip className="h-4 w-4" />
+              <input
+                id={`voice-file-${channelId}`}
+                type="file"
+                disabled={uploadingFile}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  setUploadingFile(true);
+                  try {
+                    const media = await prepareFileForChunkedUpload(file);
+                    await onSendVoiceMessage({ text: chatText.trim(), attachment: media });
+                    setChatText('');
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'تعذّر رفع الملف');
+                  } finally {
+                    setUploadingFile(false);
+                  }
+                }}
+                className="hidden"
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => setShowMemes((m) => !m)}
+              title="ميمز"
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg cursor-pointer ${
+                showMemes ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+              }`}
+            >
+              <Sparkles className="h-4 w-4" />
+            </button>
+
+            <HoldToRecordMicButton
+              audioSettings={audioSettings}
+              onRecorded={async (voiceNote) => {
+                await onSendVoiceMessage({ text: '', voiceNote });
+              }}
+              onError={onNotify}
+            />
+
+            <input
+              type="text"
+              maxLength={VALIDATION_LIMITS.MESSAGE_TEXT_MAX_LEN}
+              value={chatText}
+              onChange={(e) => setChatText(e.target.value)}
+              placeholder={`أرسل رسالة في ${channelName}...`}
+              className="flex-1 min-w-0 bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none py-1"
+            />
+            <button
+              type="submit"
+              disabled={sendingChat || !chatText.trim()}
+              aria-label="إرسال"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-45 cursor-pointer"
+            >
+              <SendHorizontal className="h-3.5 w-3.5 rotate-180" />
+            </button>
+          </form>
+        </div>
+      )}
     </section>
+  );
+};
+
+const VoiceParticipantChip: React.FC<{
+  participant: VoiceParticipant;
+  isLocal: boolean;
+  speaking: boolean;
+  pMuted: boolean;
+  pDeafened: boolean;
+  localVol: number;
+  onClick: () => void;
+  onContext: (pos: { clientX: number; clientY: number }) => void;
+}> = ({
+  participant,
+  isLocal,
+  speaking,
+  pMuted,
+  pDeafened,
+  localVol,
+  onClick,
+  onContext,
+}) => {
+  const longPress = useLongPress(onContext);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onContextMenu={(e) => {
+        if (isLocal) return;
+        e.preventDefault();
+        onContext({ clientX: e.clientX, clientY: e.clientY });
+      }}
+      {...(isLocal ? {} : longPress)}
+      title={
+        isLocal
+          ? participant.displayName
+          : `اضغط أو انقر بزر الفأرة الأيمن للتحكم في ${participant.displayName} (${localVol}%)`
+      }
+      className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition-all ${
+        isLocal ? 'cursor-default' : 'cursor-pointer hover:border-indigo-400/50'
+      } ${
+        speaking
+          ? 'ring-2 ring-emerald-400 bg-emerald-500/15 text-slate-900 dark:text-white font-semibold'
+          : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-300'
+      }`}
+    >
+      <Avatar
+        src={participant.photoURL}
+        name={participant.displayName}
+        size="sm"
+        className={`!h-6 !w-6 !text-[10px] ${speaking ? 'ring-2 ring-emerald-400' : ''}`}
+      />
+      <span className="max-w-[110px] truncate">{participant.displayName}</span>
+      {!isLocal && localVol !== 100 && (
+        <span className="font-mono text-[10px] text-indigo-500 dark:text-indigo-300">
+          {localVol}%
+        </span>
+      )}
+      {(pMuted || pDeafened) && (
+        <MicOff className="h-3.5 w-3.5 text-red-400 shrink-0" aria-label="المايك مكتوم" />
+      )}
+      {pDeafened && (
+        <HeadphoneOff className="h-3.5 w-3.5 text-red-400 shrink-0" aria-label="معزول الصوت" />
+      )}
+    </button>
   );
 };

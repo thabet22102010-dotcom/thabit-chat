@@ -5,11 +5,14 @@ import {
   Check,
   Copy,
   Crown,
+  EyeOff,
+  Globe,
   Hash,
   HeadphoneOff,
   Headphones,
   Image,
   Link2,
+  Lock,
   Mic,
   MicOff,
   Music,
@@ -17,6 +20,7 @@ import {
   PhoneOff,
   Play,
   Plus,
+  Power,
   RefreshCw,
   Settings,
   ShieldBan,
@@ -36,7 +40,9 @@ import { compressImageToDataUrl, playAudioDataUrl, processSoundClipFile } from '
 import {
   SERVER_COLOR_PALETTE,
   VALIDATION_LIMITS,
+  type ChannelAccessRequest,
   type ChannelType,
+  type ChannelVisibility,
   type ChatServer,
   type MemberRole,
   type ServerBan,
@@ -64,7 +70,7 @@ const BaseModal: React.FC<BaseModalProps> = ({
 }) => {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
       role="dialog"
       aria-modal="true"
     >
@@ -188,14 +194,25 @@ export const CreateServerModal: React.FC<{
 export const CreateChannelModal: React.FC<{
   serverName: string;
   defaultType?: ChannelType;
+  members?: ServerMember[];
   onClose: () => void;
-  onCreate: (name: string, description: string, type: ChannelType) => Promise<void>;
-}> = ({ serverName, defaultType = 'text', onClose, onCreate }) => {
+  onCreate: (
+    name: string,
+    description: string,
+    type: ChannelType,
+    visibility: ChannelVisibility,
+    allowedUids: string[]
+  ) => Promise<void>;
+}> = ({ serverName, defaultType = 'text', members = [], onClose, onCreate }) => {
   const [channelType, setChannelType] = useState<ChannelType>(defaultType);
+  const [visibility, setVisibility] = useState<ChannelVisibility>('public');
+  const [allowedUids, setAllowedUids] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const regularMembers = members.filter((m) => m.role !== 'owner' && m.role !== 'vip');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -207,7 +224,13 @@ export const CreateChannelModal: React.FC<{
     setSubmitting(true);
     setError(null);
     try {
-      await onCreate(trimmed, description.trim(), channelType);
+      await onCreate(
+        trimmed,
+        description.trim(),
+        channelType,
+        visibility,
+        visibility === 'public' ? [] : allowedUids
+      );
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذّر إنشاء القناة');
@@ -253,6 +276,75 @@ export const CreateChannelModal: React.FC<{
             </button>
           </div>
         </div>
+
+        <div>
+          <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+            الخصوصية والوصول
+          </span>
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10">
+            {[
+              { id: 'public' as const, label: 'عامة', icon: Globe },
+              { id: 'private' as const, label: 'خاصة', icon: Lock },
+              { id: 'hidden' as const, label: 'مخفية', icon: EyeOff },
+            ].map((opt) => {
+              const Icon = opt.icon;
+              const active = visibility === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setVisibility(opt.id)}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 px-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-white dark:bg-[#181E2B] text-indigo-600 dark:text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            {visibility === 'public'
+              ? 'متاحة لجميع أعضاء السيرفر.'
+              : visibility === 'private'
+              ? 'تظهر للأعضاء مع زر «طلب الدخول» للموافقة من المالك أو VIP.'
+              : 'مخفية تمامًا عن غير المصرح لهم، وتظهر فقط للمالك والـ VIP والمختارين.'}
+          </p>
+        </div>
+
+        {visibility !== 'public' && regularMembers.length > 0 && (
+          <div className="space-y-1.5">
+            <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              الأعضاء المسموح لهم ({allowedUids.length})
+            </span>
+            <div className="max-h-32 overflow-y-auto rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-2 space-y-1">
+              {regularMembers.map((m) => {
+                const checked = allowedUids.includes(m.uid);
+                return (
+                  <label
+                    key={m.uid}
+                    className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-200/60 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    <span className="font-semibold truncate">{m.displayName}</span>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setAllowedUids((prev) =>
+                          checked ? prev.filter((id) => id !== m.uid) : [...prev, m.uid]
+                        )
+                      }
+                      className="accent-indigo-600"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div>
           <label htmlFor="channel-name-input" className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
@@ -311,6 +403,233 @@ export const CreateChannelModal: React.FC<{
           </button>
         </div>
       </form>
+    </BaseModal>
+  );
+};
+
+/* ---------------- Channel Privacy & Access Requests Modal ---------------- */
+export const ChannelPrivacyModal: React.FC<{
+  channel: TextChannel;
+  members: ServerMember[];
+  accessRequests: ChannelAccessRequest[];
+  onSave: (data: {
+    name: string;
+    description: string;
+    visibility: ChannelVisibility;
+    allowedUids: string[];
+  }) => Promise<void>;
+  onRespondRequest: (req: ChannelAccessRequest, approve: boolean) => Promise<void>;
+  onClose: () => void;
+}> = ({ channel, members, accessRequests, onSave, onRespondRequest, onClose }) => {
+  const [name, setName] = useState(channel.name);
+  const [description, setDescription] = useState(channel.description || '');
+  const [visibility, setVisibility] = useState<ChannelVisibility>(channel.visibility || 'public');
+  const [allowedUids, setAllowedUids] = useState<string[]>(channel.allowedUids || []);
+  const [saving, setSaving] = useState(false);
+  const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const regularMembers = members.filter((m) => m.role !== 'owner' && m.role !== 'vip');
+  const pendingRequests = accessRequests.filter(
+    (r) => r.channelId === channel.id && r.status === 'pending'
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave({
+        name: name.trim(),
+        description: description.trim(),
+        visibility,
+        allowedUids,
+      });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر حفظ إعدادات القناة');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <BaseModal title={`إعدادات وخصوصية #${channel.name}`} maxWidthClass="max-w-lg" onClose={onClose}>
+      <div className="space-y-5">
+        {pendingRequests.length > 0 && (
+          <section className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-2.5">
+            <p className="text-xs font-bold text-amber-700 dark:text-amber-300">
+              طلبات الدخول المعلّقة ({pendingRequests.length})
+            </p>
+            <div className="space-y-2 max-h-40 overflow-y-auto">
+              {pendingRequests.map((req) => (
+                <div
+                  key={req.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Avatar src={req.requesterPhotoURL} name={req.requesterName} size="sm" />
+                    <span className="text-xs font-bold truncate">{req.requesterName}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={respondingId === req.id}
+                      onClick={async () => {
+                        setRespondingId(req.id);
+                        try {
+                          await onRespondRequest(req, true);
+                          setAllowedUids((prev) =>
+                            prev.includes(req.requesterUid) ? prev : [...prev, req.requesterUid]
+                          );
+                        } finally {
+                          setRespondingId(null);
+                        }
+                      }}
+                      className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500 cursor-pointer disabled:opacity-50"
+                    >
+                      موافقة
+                    </button>
+                    <button
+                      type="button"
+                      disabled={respondingId === req.id}
+                      onClick={async () => {
+                        setRespondingId(req.id);
+                        try {
+                          await onRespondRequest(req, false);
+                        } finally {
+                          setRespondingId(null);
+                        }
+                      }}
+                      className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-500 cursor-pointer disabled:opacity-50"
+                    >
+                      رفض
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                اسم القناة
+              </label>
+              <input
+                type="text"
+                maxLength={VALIDATION_LIMITS.CHANNEL_NAME_MAX_LEN}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                الوصف
+              </label>
+              <input
+                type="text"
+                maxLength={VALIDATION_LIMITS.CHANNEL_DESC_MAX_LEN}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+              نوع الخصوصية
+            </span>
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10">
+              {[
+                { id: 'public' as const, label: 'عامة', icon: Globe },
+                { id: 'private' as const, label: 'خاصة', icon: Lock },
+                { id: 'hidden' as const, label: 'مخفية', icon: EyeOff },
+              ].map((opt) => {
+                const Icon = opt.icon;
+                const active = visibility === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setVisibility(opt.id)}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 px-2 text-xs font-semibold cursor-pointer ${
+                      active
+                        ? 'bg-white dark:bg-[#181E2B] text-indigo-600 dark:text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {visibility !== 'public' && (
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                الأعضاء المصرح لهم ({allowedUids.length})
+              </span>
+              {regularMembers.length === 0 ? (
+                <p className="text-xs text-slate-500">لا يوجد أعضاء عاديون في السيرفر حاليًا.</p>
+              ) : (
+                <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-2 space-y-1">
+                  {regularMembers.map((m) => {
+                    const checked = allowedUids.includes(m.uid);
+                    return (
+                      <label
+                        key={m.uid}
+                        className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-slate-200/60 dark:hover:bg-white/5 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Avatar src={m.photoURL} name={m.displayName} size="sm" className="!h-6 !w-6" />
+                          <span className="font-semibold truncate">{m.displayName}</span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setAllowedUids((prev) =>
+                              checked ? prev.filter((id) => id !== m.uid) : [...prev, m.uid]
+                            )
+                          }
+                          className="accent-indigo-600"
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {error && <p className="text-xs font-medium text-red-500">{error}</p>}
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !name.trim()}
+              className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+            >
+              {saving ? 'جارٍ الحفظ...' : 'حفظ الخصوصية'}
+            </button>
+          </div>
+        </form>
+      </div>
     </BaseModal>
   );
 };
@@ -1087,6 +1406,9 @@ export const ServerSettingsModal: React.FC<{
   onAddServerSound: (title: string, audioDataUrl: string, durationSec: number) => Promise<void>;
   onDeleteServerSound: (soundId: string) => Promise<void>;
   onUnban: (uid: string) => Promise<void>;
+  onResetServer?: () => void;
+  onToggleDisableServer?: () => void;
+  onDeleteServer?: () => void;
   onSelectMember: (member: ServerMember) => void;
   onNotify: (msg: string) => void;
   onClose: () => void;
@@ -1103,6 +1425,9 @@ export const ServerSettingsModal: React.FC<{
   onAddServerSound,
   onDeleteServerSound,
   onUnban,
+  onResetServer,
+  onToggleDisableServer,
+  onDeleteServer,
   onSelectMember,
   onNotify,
   onClose,
@@ -1431,6 +1756,67 @@ export const ServerSettingsModal: React.FC<{
               >
                 {savingProfile ? 'جارٍ الحفظ...' : 'حفظ تعديلات السيرفر'}
               </button>
+            </div>
+
+            {/* Danger / Administrative Zone: VIP can reset server; Owner ONLY can disable/delete */}
+            <div className="pt-4 border-t border-slate-200 dark:border-white/10 space-y-2.5">
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                إجراءات إدارية متقدمة
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {onResetServer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onResetServer();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>إعادة ضبط السيرفر</span>
+                  </button>
+                )}
+
+                {isServerOwner && onToggleDisableServer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onToggleDisableServer();
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white cursor-pointer ${
+                      server.disabled
+                        ? 'bg-emerald-600 hover:bg-emerald-500'
+                        : 'bg-amber-600 hover:bg-amber-500'
+                    }`}
+                  >
+                    <Power className="h-3.5 w-3.5" />
+                    <span>{server.disabled ? 'إعادة تفعيل السيرفر' : 'إيقاف السيرفر'}</span>
+                  </button>
+                )}
+
+                {isServerOwner && onDeleteServer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onDeleteServer();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-500 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>حذف السيرفر نهائيًا</span>
+                  </button>
+                )}
+              </div>
+
+              {!isServerOwner && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  يمكن للـ VIP إعادة ضبط السيرفر وتعديل هويته، بينما إيقاف السيرفر أو حذفه نهائيًا مقتصر على المالك فقط.
+                </p>
+              )}
             </div>
           </form>
         )}

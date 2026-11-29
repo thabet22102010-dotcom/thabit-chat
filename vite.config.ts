@@ -12,12 +12,12 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'firebase-messaging-sw.js'],
         manifest: {
           id: '/',
-          name: 'THABET - ثابت',
-          short_name: 'THABET - ثابت',
-          description: 'THABET - ثابت — تطبيق دردشة ومجتمعات عربي فوري مع سيرفرات، قنوات صوتية، وبوت موسيقى.',
+          name: 'ثابت شات',
+          short_name: 'ثابت شات',
+          description: 'ثابت شات — تطبيق دردشة ومجتمعات عربي فوري مع سيرفرات، قنوات صوتية، وبوت موسيقى.',
           theme_color: '#0F141E',
           background_color: '#0B0E14',
           display: 'standalone',
@@ -48,6 +48,7 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          navigateFallbackDenylist: [/^\/firebase-messaging-sw\.js$/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           runtimeCaching: [
             {

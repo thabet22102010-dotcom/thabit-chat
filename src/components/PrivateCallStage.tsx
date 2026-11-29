@@ -63,6 +63,10 @@ interface PrivateCallStageProps {
   onOpenAddParticipant: () => void;
   onRenameCall?: (title: string) => Promise<void>;
   onChangePeerVolume: (targetUid: string, volume: number) => void;
+  onOpenUserContextMenu?: (
+    pos: { clientX: number; clientY: number },
+    participant: VoiceParticipant
+  ) => void;
   onLeave: () => void;
   onEndForAll: () => void;
 }
@@ -105,6 +109,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
   onOpenAddParticipant,
   onRenameCall,
   onChangePeerVolume,
+  onOpenUserContextMenu,
   onLeave,
   onEndForAll,
 }) => {
@@ -551,6 +556,11 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                     onClick={() =>
                       !isLocal && setVolumeTargetUid((cur) => (cur === p.uid ? null : p.uid))
                     }
+                    onContextMenu={(e) => {
+                      if (isLocal || !onOpenUserContextMenu) return;
+                      e.preventDefault();
+                      onOpenUserContextMenu({ clientX: e.clientX, clientY: e.clientY }, p);
+                    }}
                     className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs transition-all ${
                       isLocal ? 'cursor-default' : 'cursor-pointer hover:border-indigo-400/50'
                     } ${
@@ -716,7 +726,7 @@ export const AddCallParticipantModal: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
       role="dialog"
       aria-modal="true"
     >

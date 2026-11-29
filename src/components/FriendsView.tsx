@@ -6,8 +6,10 @@ import {
   Check,
   Copy,
   Link2,
+  Loader2,
   MessageSquare,
   Music,
+  Paperclip,
   Phone,
   SendHorizontal,
   Sparkles,
@@ -20,10 +22,21 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
+import {
+  HoldToRecordMicButton,
+  MessageAttachmentView,
+  RenderLinkedText,
+} from './RichMessageContent';
+import { useLongPress } from './UserContextMenu';
 import { buildProfileLink } from '../lib/chatService';
-import { playAudioDataUrl } from '../lib/mediaUtils';
+import {
+  playAudioDataUrl,
+  prepareFileForChunkedUpload,
+  type PreparedChunkedMedia,
+} from '../lib/mediaUtils';
 import {
   VALIDATION_LIMITS,
+  type AudioSettings,
   type DirectMessage,
   type DirectMessageThread,
   type FriendRequest,
@@ -37,6 +50,7 @@ interface FriendsSidebarProps {
   currentUid: string;
   numericId?: string;
   friends: UserFriend[];
+  onlineFriendUids: Set<string>;
   blockedUids: Set<string>;
   incomingRequests: FriendRequest[];
   outgoingRequests: FriendRequest[];
@@ -51,6 +65,10 @@ interface FriendsSidebarProps {
   onCallFriend: (friend: UserFriend) => void;
   onBlockFriend: (friend: UserFriend) => void;
   onRemoveFriend: (friend: UserFriend) => void;
+  onOpenUserContextMenu?: (
+    pos: { clientX: number; clientY: number },
+    target: { uid: string; displayName: string; photoURL: string; numericId?: string }
+  ) => void;
   onNotifyToast: (msg: string) => void;
 }
 
@@ -58,6 +76,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
   currentUid,
   numericId,
   friends,
+  onlineFriendUids,
   blockedUids,
   incomingRequests,
   outgoingRequests,
@@ -72,6 +91,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
   onCallFriend,
   onBlockFriend,
   onRemoveFriend,
+  onOpenUserContextMenu,
   onNotifyToast,
 }) => {
   const [tab, setTab] = useState<'friends' | 'requests'>('friends');
@@ -242,6 +262,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
           ) : (
             friends.map((friend) => {
               const isBlocked = blockedUids.has(friend.uid);
+              const isOnline = !isBlocked && onlineFriendUids.has(friend.uid);
               const thread = dmThreads[friend.dmId];
               const totalCount = thread?.messageCount || 0;
               const readCount = readStates[friend.dmId]?.lastReadCount ?? 0;
@@ -252,82 +273,28 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
               const isSelected = selectedFriendUid === friend.uid;
 
               return (
-                <div
+                <FriendSidebarRow
                   key={friend.uid}
-                  className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 transition-colors ${
-                    isSelected
-                      ? 'bg-indigo-600/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-white'
-                      : 'hover:bg-slate-200/70 dark:hover:bg-white/[0.05] text-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectFriend(friend)}
-                    className="flex-1 flex items-center gap-2.5 min-w-0 text-right cursor-pointer"
-                  >
-                    <Avatar src={friend.photoURL} name={friend.displayName} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold truncate flex items-center gap-1">
-                        <span className="truncate">{friend.displayName}</span>
-                        {isBlocked && (
-                          <span className="text-[10px] font-semibold text-amber-500 shrink-0">
-                            (محظور)
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {thread?.lastMessageText || 'محادثة خاصة'}
-                      </p>
-                    </div>
-                  </button>
-
-                  {unreadCount > 0 && (
-                    <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold text-white tabular-nums shrink-0">
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
-                  )}
-
-                  <div className="flex items-center gap-0.5 shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
-                    {!isBlocked && (
-                      <button
-                        type="button"
-                        onClick={() => onCallFriend(friend)}
-                        title="مكالمة خاصة (1 ضد 1)"
-                        aria-label={`اتصال خاص بـ ${friend.displayName}`}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15 cursor-pointer"
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onInviteFriend(friend)}
-                      title="دعوة إلى سيرفر"
-                      aria-label={`دعوة ${friend.displayName} إلى سيرفر`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-indigo-500/15 hover:text-indigo-500 cursor-pointer"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onBlockFriend(friend)}
-                      title="حظر الصديق"
-                      aria-label={`حظر ${friend.displayName}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-amber-500/15 hover:text-amber-500 cursor-pointer"
-                    >
-                      <Ban className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRemoveFriend(friend)}
-                      title="إزالة الصديق"
-                      aria-label={`إزالة ${friend.displayName}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
-                    >
-                      <UserMinus className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
+                  friend={friend}
+                  isBlocked={isBlocked}
+                  isOnline={isOnline}
+                  isSelected={isSelected}
+                  unreadCount={unreadCount}
+                  lastMessageText={thread?.lastMessageText}
+                  onSelect={() => onSelectFriend(friend)}
+                  onCall={() => onCallFriend(friend)}
+                  onInvite={() => onInviteFriend(friend)}
+                  onBlock={() => onBlockFriend(friend)}
+                  onRemove={() => onRemoveFriend(friend)}
+                  onOpenMenu={(pos) =>
+                    onOpenUserContextMenu?.(pos, {
+                      uid: friend.uid,
+                      displayName: friend.displayName,
+                      photoURL: friend.photoURL,
+                      numericId: friend.numericId,
+                    })
+                  }
+                />
               );
             })
           )
@@ -421,12 +388,14 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
 interface DirectMessagePaneProps {
   currentUid: string;
   friend: UserFriend | null;
+  isOnline?: boolean;
   isFriendBlocked: boolean;
   messages: DirectMessage[];
   loading: boolean;
   isMutedDm: boolean;
   memes: UserMeme[];
   sounds: SoundClip[];
+  audioSettings: AudioSettings;
   onToggleMuteDm: () => void;
   onInviteFriend: (friend: UserFriend) => void;
   onCallFriend: (friend: UserFriend) => void;
@@ -439,20 +408,29 @@ interface DirectMessagePaneProps {
     soundUrl?: string;
     soundTitle?: string;
     soundDuration?: number;
+    attachment?: PreparedChunkedMedia;
+    voiceNote?: { media: PreparedChunkedMedia; durationSec: number };
   }) => Promise<void>;
   onDeleteMessage: (messageId: string) => Promise<void>;
+  onOpenUserContextMenu?: (
+    pos: { clientX: number; clientY: number },
+    target: { uid: string; displayName: string; photoURL: string; numericId?: string }
+  ) => void;
+  onNotify: (msg: string) => void;
   formatTime: (ts: DirectMessage['createdAt']) => string;
 }
 
 export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
   currentUid,
   friend,
+  isOnline = false,
   isFriendBlocked,
   messages,
   loading,
   isMutedDm,
   memes,
   sounds,
+  audioSettings,
   onToggleMuteDm,
   onInviteFriend,
   onCallFriend,
@@ -460,10 +438,13 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
   onUnblockFriend,
   onSendMessage,
   onDeleteMessage,
+  onOpenUserContextMenu,
+  onNotify,
   formatTime,
 }) => {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [mediaDrawer, setMediaDrawer] = useState<'none' | 'memes' | 'sounds'>('none');
   const dmEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -504,11 +485,37 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
     <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#141821]">
       {/* Sub-header for DM friend actions (100% opaque surface) */}
       <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#11151E] flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Avatar src={friend.photoURL} name={friend.displayName} size="sm" />
+        <div
+          onContextMenu={(e) => {
+            e.preventDefault();
+            onOpenUserContextMenu?.(
+              { clientX: e.clientX, clientY: e.clientY },
+              {
+                uid: friend.uid,
+                displayName: friend.displayName,
+                photoURL: friend.photoURL,
+                numericId: friend.numericId,
+              }
+            );
+          }}
+          className="flex items-center gap-2.5 min-w-0"
+        >
+          <div className="relative shrink-0">
+            <Avatar src={friend.photoURL} name={friend.displayName} size="sm" />
+            <span
+              className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full ring-2 ring-slate-50 dark:ring-[#11151E] ${
+                isOnline && !isFriendBlocked ? 'bg-emerald-500' : 'bg-slate-400'
+              }`}
+            />
+          </div>
           <div className="min-w-0">
-            <p className="text-sm font-bold truncate text-slate-900 dark:text-white">
-              {friend.displayName}
+            <p className="text-sm font-bold truncate text-slate-900 dark:text-white flex items-center gap-1.5">
+              <span className="truncate">{friend.displayName}</span>
+              {isOnline && !isFriendBlocked && (
+                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                  · متصل الآن
+                </span>
+              )}
             </p>
             <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate" dir="ltr">
               {friend.numericId ? `ID: ${friend.numericId}` : friend.uid}
@@ -614,11 +621,12 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
                         {formatTime(msg.createdAt)}
                       </time>
                     </div>
-                    {msg.text && (
-                      <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words">
-                        {msg.text}
-                      </p>
-                    )}
+                    {msg.text && <RenderLinkedText text={msg.text} />}
+                    <MessageAttachmentView
+                      message={msg}
+                      scope="dm"
+                      dmId={friend.dmId}
+                    />
                     {msg.memeUrl && (
                       <div className="max-w-xs rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#0B0E14]">
                         <img
@@ -739,6 +747,39 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
           className="px-4 sm:px-6 pb-4 pt-2 border-t border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#141821] shrink-0"
         >
           <div className="flex items-end gap-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0E1219] px-3 py-2 focus-within:ring-2 focus-within:ring-indigo-500/70 transition-shadow">
+            <label
+              htmlFor={`dm-attach-${friend.dmId}`}
+              title="إرسال صورة أو ملف (≤ 5 ميجا)"
+              aria-label="إرسال صورة أو ملف"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              {uploadingFile ? (
+                <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+              ) : (
+                <Paperclip className="h-4 w-4" />
+              )}
+              <input
+                id={`dm-attach-${friend.dmId}`}
+                type="file"
+                disabled={uploadingFile}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  setUploadingFile(true);
+                  try {
+                    const media = await prepareFileForChunkedUpload(file);
+                    await onSendMessage({ text: text.trim(), attachment: media });
+                    setText('');
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'تعذّر رفع الملف');
+                  } finally {
+                    setUploadingFile(false);
+                  }
+                }}
+                className="hidden"
+              />
+            </label>
             <button
               type="button"
               onClick={() => setMediaDrawer((d) => (d === 'memes' ? 'none' : 'memes'))}
@@ -765,6 +806,13 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
             >
               <Music className="h-4 w-4" />
             </button>
+            <HoldToRecordMicButton
+              audioSettings={audioSettings}
+              onRecorded={async (voiceNote) => {
+                await onSendMessage({ text: '', voiceNote });
+              }}
+              onError={onNotify}
+            />
             <textarea
               rows={1}
               maxLength={VALIDATION_LIMITS.MESSAGE_TEXT_MAX_LEN}
@@ -790,6 +838,124 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
           </div>
         </form>
       )}
+    </div>
+  );
+};
+
+const FriendSidebarRow: React.FC<{
+  friend: UserFriend;
+  isBlocked: boolean;
+  isOnline: boolean;
+  isSelected: boolean;
+  unreadCount: number;
+  lastMessageText?: string;
+  onSelect: () => void;
+  onCall: () => void;
+  onInvite: () => void;
+  onBlock: () => void;
+  onRemove: () => void;
+  onOpenMenu: (pos: { clientX: number; clientY: number }) => void;
+}> = ({
+  friend,
+  isBlocked,
+  isOnline,
+  isSelected,
+  unreadCount,
+  lastMessageText,
+  onSelect,
+  onCall,
+  onInvite,
+  onBlock,
+  onRemove,
+  onOpenMenu,
+}) => {
+  const longPress = useLongPress(onOpenMenu);
+  return (
+    <div
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onOpenMenu({ clientX: e.clientX, clientY: e.clientY });
+      }}
+      {...longPress}
+      className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 transition-colors ${
+        isSelected
+          ? 'bg-indigo-600/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-white'
+          : 'hover:bg-slate-200/70 dark:hover:bg-white/[0.05] text-slate-700 dark:text-slate-200'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onSelect}
+        className="flex-1 flex items-center gap-2.5 min-w-0 text-right cursor-pointer"
+      >
+        <div className="relative shrink-0">
+          <Avatar src={friend.photoURL} name={friend.displayName} size="sm" />
+          <span
+            className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full ring-2 ring-slate-100 dark:ring-[#11151E] ${
+              isOnline ? 'bg-emerald-500' : 'bg-slate-400'
+            }`}
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold truncate flex items-center gap-1">
+            {isOnline && <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />}
+            <span className="truncate">{friend.displayName}</span>
+            {isBlocked && (
+              <span className="text-[10px] font-semibold text-amber-500 shrink-0">(محظور)</span>
+            )}
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            {lastMessageText || 'محادثة خاصة'}
+          </p>
+        </div>
+      </button>
+
+      {unreadCount > 0 && (
+        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold text-white tabular-nums shrink-0">
+          {unreadCount > 99 ? '99+' : unreadCount}
+        </span>
+      )}
+
+      <div className="flex items-center gap-0.5 shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
+        {!isBlocked && (
+          <button
+            type="button"
+            onClick={onCall}
+            title="مكالمة خاصة (1 ضد 1)"
+            aria-label={`اتصال خاص بـ ${friend.displayName}`}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15 cursor-pointer"
+          >
+            <Phone className="h-3.5 w-3.5" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onInvite}
+          title="دعوة إلى سيرفر"
+          aria-label={`دعوة ${friend.displayName} إلى سيرفر`}
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-indigo-500/15 hover:text-indigo-500 cursor-pointer"
+        >
+          <UserPlus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onBlock}
+          title="حظر الصديق"
+          aria-label={`حظر ${friend.displayName}`}
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-amber-500/15 hover:text-amber-500 cursor-pointer"
+        >
+          <Ban className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          title="إزالة الصديق"
+          aria-label={`إزالة ${friend.displayName}`}
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+        >
+          <UserMinus className="h-3.5 w-3.5" />
+        </button>
+      </div>
     </div>
   );
 };

@@ -32,6 +32,7 @@ interface NotificationsPanelProps {
   onDeleteNotification: (notifId: string) => Promise<void>;
   onAcceptServerInvite: (notif: UserNotification) => Promise<void>;
   onAcceptCallInvite: (notif: UserNotification) => Promise<void>;
+  onRespondChannelAccessRequest?: (notif: UserNotification, approve: boolean) => Promise<void>;
   onOpenFriendRequests: () => void;
   onOpenDm: (dmId: string, fromUid: string) => void;
   onClose: () => void;
@@ -50,6 +51,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   onDeleteNotification,
   onAcceptServerInvite,
   onAcceptCallInvite,
+  onRespondChannelAccessRequest,
   onOpenFriendRequests,
   onOpenDm,
   onClose,
@@ -87,7 +89,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
       role="dialog"
       aria-modal="true"
     >
@@ -174,8 +176,8 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                     key={n.id}
                     className={`rounded-xl border p-3.5 transition-colors ${
                       n.read
-                        ? 'border-slate-200 dark:border-white/[0.06] bg-slate-50/50 dark:bg-[#0E1219]/60'
-                        : 'border-indigo-500/35 bg-indigo-500/5 dark:bg-indigo-500/10'
+                        ? 'border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#0E1219]'
+                        : 'border-indigo-500/35 bg-indigo-500/10 dark:bg-indigo-500/15'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -218,6 +220,45 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                           تحديد كمقروء
                         </button>
                       )}
+
+                      {n.type === 'channel_access_request' &&
+                        n.serverId &&
+                        n.channelId &&
+                        n.requestId &&
+                        onRespondChannelAccessRequest && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={joiningId === n.id}
+                              onClick={async () => {
+                                setJoiningId(n.id);
+                                try {
+                                  await onRespondChannelAccessRequest(n, true);
+                                } finally {
+                                  setJoiningId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                            >
+                              <span>{joiningId === n.id ? 'جارٍ...' : 'موافقة'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={joiningId === n.id}
+                              onClick={async () => {
+                                setJoiningId(n.id);
+                                try {
+                                  await onRespondChannelAccessRequest(n, false);
+                                } finally {
+                                  setJoiningId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-red-500 disabled:opacity-50 cursor-pointer"
+                            >
+                              <span>رفض</span>
+                            </button>
+                          </>
+                        )}
 
                       {n.type === 'server_invite' && n.inviteCode && (
                         <button

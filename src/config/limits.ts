@@ -1,0 +1,52 @@
+/**
+ * ملف الحدود الموحد للتطبيق (Single Source of Truth for All Limits)
+ * لرفع أي حد مستقبلاً (مثل عدد الأصوات أو الميمز أو حجم الملفات)، يكفي تعديل القيم هنا فقط.
+ */
+export const APP_LIMITS = {
+  // الهوية والمعرّفات
+  ID_MAX_LEN: 128,
+  PAIR_ID_MAX_LEN: 260,
+  NUMERIC_ID_LEN: 10,
+  DISPLAY_NAME_MAX_LEN: 80,
+  APP_NAME_MAX_LEN: 40,
+  INVITE_CODE_MIN_LEN: 6,
+  INVITE_CODE_MAX_LEN: 32,
+
+  // حدود الصور والملفات والرسائل
+  PHOTO_URL_MAX_LEN: 250_000,
+  BACKGROUND_IMAGE_MAX_LEN: 350_000,
+  MEME_IMAGE_MAX_LEN: 450_000,
+  SOUND_AUDIO_MAX_LEN: 650_000,
+  SERVER_COVER_MAX_LEN: 450_000,
+  MAX_FILE_SIZE_BYTES: 5 * 1024 * 1024, // 5 MB للصور والملفات والمقاطع الصوتية
+  FILE_CHUNK_BASE64_LEN: 450_000,
+  MAX_FILE_CHUNKS: 20,
+  MAX_VOICE_NOTE_DURATION_SEC: 180,
+
+  // حدود النصوص والروابط
+  MEDIA_TITLE_MAX_LEN: 60,
+  MEDIA_LINK_MAX_LEN: 1000,
+  MEDIA_LINK_TITLE_MAX_LEN: 120,
+  SERVER_NAME_MAX_LEN: 60,
+  CHANNEL_NAME_MAX_LEN: 50,
+  CHANNEL_DESC_MAX_LEN: 200,
+  MESSAGE_TEXT_MAX_LEN: 2000,
+  LAST_MESSAGE_TEXT_MAX_LEN: 160,
+  PRIVATE_CALL_TITLE_MAX_LEN: 60,
+
+  // حدود السيرفرات والقنوات والمكتبات والمكالمات
+  MAX_SERVER_MEMBERS: 50,
+  MAX_SERVER_SOUNDS: 50,
+  MAX_SOUND_DURATION_SEC: 10,
+  MAX_USER_MEMES: 30,
+  MAX_USER_SOUNDS: 30,
+  MAX_MUSIC_QUEUE: 20,
+  MAX_VOICE_PARTICIPANTS: 5,
+  MAX_PRIVATE_CALL_PARTICIPANTS: 8,
+
+  // حدود الإشعارات والحظر
+  MAX_MUTED_SERVERS: 100,
+  MAX_MUTED_CHANNELS: 200,
+  MAX_MUTED_DMS: 200,
+  PRESENCE_STALE_MS: 120_000,
+} as const;

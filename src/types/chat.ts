@@ -1,40 +1,10 @@
 import type { Timestamp } from 'firebase/firestore';
+import { APP_LIMITS } from '../config/limits';
 
-export const FIXED_APP_NAME = 'THABET - ثابت' as const;
+export const FIXED_APP_NAME = 'ثابت شات' as const;
 
 export const VALIDATION_LIMITS = {
-  ID_MAX_LEN: 128,
-  PAIR_ID_MAX_LEN: 260,
-  NUMERIC_ID_LEN: 10,
-  DISPLAY_NAME_MAX_LEN: 80,
-  PHOTO_URL_MAX_LEN: 250000,
-  APP_NAME_MAX_LEN: 40,
-  BACKGROUND_IMAGE_MAX_LEN: 350000,
-  MEME_IMAGE_MAX_LEN: 450000,
-  SOUND_AUDIO_MAX_LEN: 650000,
-  MEDIA_TITLE_MAX_LEN: 60,
-  MEDIA_LINK_MAX_LEN: 1000,
-  MEDIA_LINK_TITLE_MAX_LEN: 120,
-  MAX_MUSIC_QUEUE: 20,
-  SERVER_NAME_MAX_LEN: 60,
-  SERVER_COVER_MAX_LEN: 450000,
-  CHANNEL_NAME_MAX_LEN: 50,
-  CHANNEL_DESC_MAX_LEN: 200,
-  MESSAGE_TEXT_MAX_LEN: 2000,
-  LAST_MESSAGE_TEXT_MAX_LEN: 160,
-  INVITE_CODE_MIN_LEN: 6,
-  INVITE_CODE_MAX_LEN: 32,
-  MAX_VOICE_PARTICIPANTS: 5,
-  MAX_PRIVATE_CALL_PARTICIPANTS: 8,
-  PRIVATE_CALL_TITLE_MAX_LEN: 60,
-  MAX_SERVER_MEMBERS: 50,
-  MAX_SERVER_SOUNDS: 50,
-  MAX_USER_MEMES: 30,
-  MAX_USER_SOUNDS: 30,
-  MAX_SOUND_DURATION_SEC: 10,
-  MAX_MUTED_SERVERS: 100,
-  MAX_MUTED_CHANNELS: 200,
-  MAX_MUTED_DMS: 200,
+  ...APP_LIMITS,
   ID_PATTERN: /^[a-zA-Z0-9_-]+$/,
   NUMERIC_ID_PATTERN: /^[0-9]{10}$/,
   HEX_COLOR_PATTERN: /^#[0-9a-fA-F]{6}$/,
@@ -107,7 +77,14 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
 
 export type MemberRole = 'owner' | 'vip' | 'member';
 export type ChannelType = 'text' | 'voice';
-export type NotificationType = 'friend_request' | 'server_invite' | 'dm_message' | 'call_invite';
+export type ChannelVisibility = 'public' | 'private' | 'hidden';
+export type NotificationType =
+  | 'friend_request'
+  | 'server_invite'
+  | 'dm_message'
+  | 'call_invite'
+  | 'channel_access_request'
+  | 'channel_access_approved';
 export type BlockCategory = 'user' | 'friend';
 
 export interface UserProfile {
@@ -116,6 +93,19 @@ export interface UserProfile {
   displayName: string;
   photoURL: string;
   createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export interface UserPresence {
+  uid: string;
+  online: boolean;
+  lastSeenAt: Timestamp | null;
+  activeServerId?: string;
+}
+
+export interface ServerActivePresence {
+  uid: string;
+  inVoice: boolean;
   updatedAt: Timestamp | null;
 }
 
@@ -140,12 +130,31 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   backgroundOverlayOpacity: 35,
 };
 
+export interface AudioSettings {
+  noiseSuppression: boolean;
+  micDeviceId: string;
+  updatedAt?: Timestamp | null;
+}
+
+export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
+  noiseSuppression: true,
+  micDeviceId: '',
+};
+
 export interface UserBlock {
   uid: string;
   numericId?: string;
   displayName: string;
   photoURL: string;
   category: BlockCategory;
+  createdAt: Timestamp | null;
+}
+
+export interface BlockedServer {
+  serverId: string;
+  serverName: string;
+  serverIconColor: string;
+  coverImage?: string;
   createdAt: Timestamp | null;
 }
 
@@ -186,6 +195,7 @@ export interface UserMembership {
   userId: string;
   serverName: string;
   serverIconColor: string;
+  coverImage?: string;
   role: MemberRole;
   kicked?: boolean;
   joinedAt: Timestamp | null;
@@ -223,7 +233,19 @@ export interface DirectMessageThread {
   updatedAt: Timestamp | null;
 }
 
-export interface DirectMessage {
+export interface AttachmentFields {
+  attachmentId?: string;
+  attachmentName?: string;
+  attachmentMime?: string;
+  attachmentSize?: number;
+  attachmentChunkCount?: number;
+  voiceNoteId?: string;
+  voiceNoteDuration?: number;
+  voiceNoteChunkCount?: number;
+  voiceNoteMime?: string;
+}
+
+export interface DirectMessage extends AttachmentFields {
   id: string;
   dmId: string;
   senderId: string;
@@ -253,6 +275,9 @@ export interface UserNotification {
   inviteCode?: string;
   dmId?: string;
   callId?: string;
+  channelId?: string;
+  channelName?: string;
+  requestId?: string;
   read: boolean;
   createdAt: Timestamp | null;
 }
@@ -293,6 +318,7 @@ export interface ChatServer {
   coverImage?: string;
   ownerId: string;
   defaultInviteCode: string;
+  disabled?: boolean;
   maxMembers?: number;
   maxSounds?: number;
   createdAt: Timestamp | null;
@@ -337,6 +363,9 @@ export interface TextChannel {
   name: string;
   description: string;
   type?: ChannelType;
+  visibility?: ChannelVisibility;
+  allowedUids?: string[];
+  privilegedUids?: string[];
   messageCount?: number;
   lastMessageAt?: Timestamp | null;
   lastMessageSenderId?: string;
@@ -344,6 +373,20 @@ export interface TextChannel {
   lastMessageText?: string;
   createdBy: string;
   createdAt: Timestamp | null;
+}
+
+export interface ChannelAccessRequest {
+  id: string;
+  serverId: string;
+  channelId: string;
+  channelName: string;
+  requesterUid: string;
+  requesterName: string;
+  requesterPhotoURL: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewedBy?: string;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
 }
 
 export interface VoiceParticipant {
@@ -386,7 +429,7 @@ export interface ServerMusicState {
   updatedAt: Timestamp | null;
 }
 
-export interface ChatMessage {
+export interface ChatMessage extends AttachmentFields {
   id: string;
   serverId: string;
   channelId: string;
@@ -413,4 +456,11 @@ export interface ServerInvite {
   createdBy: string;
   active: boolean;
   createdAt: Timestamp | null;
+}
+
+export interface FcmTokenDoc {
+  token: string;
+  uid: string;
+  platform: string;
+  updatedAt: Timestamp | null;
 }
