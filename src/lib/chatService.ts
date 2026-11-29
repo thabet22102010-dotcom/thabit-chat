@@ -1,5 +1,6 @@
 import type { User } from 'firebase/auth';
 import {
+  Timestamp,
   arrayUnion,
   collection,
   deleteDoc,
@@ -26,6 +27,7 @@ import {
   type ChannelAccessRequest,
   type ChannelType,
   type ChannelVisibility,
+  type ChatServer,
   type FriendRequest,
   type MemberRole,
   type MusicQueueItem,
@@ -33,6 +35,7 @@ import {
   type PrivateCall,
   type ServerInvite,
   type ServerMusicState,
+  type TextChannel,
   type UserMembership,
   type UserProfile,
 } from '../types/chat';
@@ -533,7 +536,14 @@ export async function createServer(params: {
   iconColor: string;
   user: User;
   profile?: UserProfile | null;
-}): Promise<{ serverId: string; channelId: string; inviteCode: string }> {
+}): Promise<{
+  serverId: string;
+  channelId: string;
+  inviteCode: string;
+  server: ChatServer;
+  membership: UserMembership;
+  defaultChannel: TextChannel;
+}> {
   const cleanName = params.name.trim().slice(0, VALIDATION_LIMITS.SERVER_NAME_MAX_LEN);
   if (!cleanName) {
     throw new Error('اسم السيرفر مطلوب');
@@ -547,6 +557,10 @@ export async function createServer(params: {
   const inviteCode = generateInviteCode(10);
   const displayName = safeDisplayName(params.user, params.profile);
   const photoURL = safePhotoURL(params.user, params.profile);
+  const validNumericId =
+    params.profile?.numericId && VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(params.profile.numericId)
+      ? params.profile.numericId
+      : undefined;
 
   const batch = writeBatch(db);
 
@@ -563,7 +577,7 @@ export async function createServer(params: {
 
   batch.set(doc(db, 'servers', serverId, 'members', params.user.uid), {
     uid: params.user.uid,
-    ...(params.profile?.numericId ? { numericId: params.profile.numericId } : {}),
+    ...(validNumericId ? { numericId: validNumericId } : {}),
     displayName,
     photoURL,
     role: 'owner',
@@ -586,6 +600,9 @@ export async function createServer(params: {
     name: 'عام',
     description: 'القناة الرئيسية للدردشة والترحيب بالأعضاء',
     type: 'text',
+    visibility: 'public',
+    allowedUids: [params.user.uid],
+    privilegedUids: [params.user.uid],
     messageCount: 0,
     createdBy: params.user.uid,
     createdAt: serverTimestamp(),
@@ -603,7 +620,44 @@ export async function createServer(params: {
 
   try {
     await batch.commit();
-    return { serverId, channelId, inviteCode };
+    const nowTs = Timestamp.now();
+    return {
+      serverId,
+      channelId,
+      inviteCode,
+      server: {
+        id: serverId,
+        name: cleanName,
+        iconColor,
+        ownerId: params.user.uid,
+        defaultInviteCode: inviteCode,
+        maxMembers: VALIDATION_LIMITS.MAX_SERVER_MEMBERS,
+        maxSounds: VALIDATION_LIMITS.MAX_SERVER_SOUNDS,
+        createdAt: nowTs,
+      },
+      membership: {
+        serverId,
+        userId: params.user.uid,
+        serverName: cleanName,
+        serverIconColor: iconColor,
+        role: 'owner',
+        kicked: false,
+        joinedAt: nowTs,
+      },
+      defaultChannel: {
+        id: channelId,
+        serverId,
+        name: 'عام',
+        description: 'القناة الرئيسية للدردشة والترحيب بالأعضاء',
+        type: 'text',
+        visibility: 'public',
+        allowedUids: [params.user.uid],
+        privilegedUids: [params.user.uid],
+        messageCount: 0,
+        createdBy: params.user.uid,
+        createdAt: nowTs,
+      },
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `servers/${serverId}`);
   }

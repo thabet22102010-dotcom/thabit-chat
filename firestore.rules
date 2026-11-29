@@ -1224,7 +1224,8 @@ service cloud.firestore {
     }
 
     match /servers/{serverId} {
-      allow get: if isSignedIn() && isValidId(serverId) && isServerMember(serverId);
+      allow get: if isSignedIn() && isValidId(serverId) &&
+        (isServerMember(serverId) || (resource != null && existing().ownerId == request.auth.uid));
       allow list: if false;
       allow create: if isVerifiedUser() && isValidId(serverId) &&
         isValidServer(incoming()) &&
@@ -1447,9 +1448,8 @@ service cloud.firestore {
         allow list: if isSignedIn() && isValidId(serverId) &&
           isServerMember(serverId) &&
           (
-            !existing().keys().hasAny(['visibility']) ||
-            existing().visibility != 'hidden' ||
             isServerPrivileged(serverId) ||
+            existing().visibility in ['public', 'private'] ||
             (existing().keys().hasAny(['allowedUids']) && request.auth.uid in existing().allowedUids) ||
             (existing().keys().hasAny(['privilegedUids']) && request.auth.uid in existing().privilegedUids)
           );

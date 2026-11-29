@@ -4,6 +4,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   limit,
   onSnapshot,
   orderBy,
@@ -762,6 +763,9 @@ export default function App() {
   const seenNotifIdsRef = useRef<Set<string>>(new Set());
   const notifiedCallIdsRef = useRef<Set<string>>(new Set());
   const fetchedCallerProfileUidsRef = useRef<Set<string>>(new Set());
+  const recentlyCreatedServersRef = useRef<Map<string, { membership: UserMembership; expiresAt: number }>>(
+    new Map()
+  );
 
   const viewModeRef = useRef(viewMode);
   const selectedServerIdRef = useRef(selectedServerId);
@@ -917,6 +921,7 @@ export default function App() {
         seenNotifIdsRef.current.clear();
         notifiedCallIdsRef.current.clear();
         fetchedCallerProfileUidsRef.current.clear();
+        recentlyCreatedServersRef.current.clear();
         prevChannelCountsRef.current = {};
       }
     });
@@ -1096,21 +1101,65 @@ export default function App() {
     };
   }, [authReady, user, pendingProfileId, notify]);
 
-  // Listen to user's server memberships
+  // Listen to user's server memberships (query without server-side orderBy so pending/missing joinedAt docs are never omitted)
   useEffect(() => {
     if (!authReady || !user) return;
     const path = `users/${user.uid}/memberships`;
-    const q = query(collection(db, 'users', user.uid, 'memberships'), orderBy('joinedAt', 'asc'));
+    const membershipsQuery = collection(db, 'users', user.uid, 'memberships');
 
     const unsub = onSnapshot(
-      q,
+      membershipsQuery,
       (snapshot) => {
-        const list: UserMembership[] = snapshot.docs.map((d) => d.data() as UserMembership);
+        const now = Date.now();
+        const serverMap = new Map<string, UserMembership>();
+
+        snapshot.docs.forEach((d) => {
+          const data = d.data() as Partial<UserMembership>;
+          const srvId = data.serverId || d.id;
+          if (!srvId) return;
+          recentlyCreatedServersRef.current.delete(srvId);
+          serverMap.set(srvId, {
+            serverId: srvId,
+            userId: data.userId || user.uid,
+            serverName: data.serverName || 'سيرفر',
+            serverIconColor: data.serverIconColor || '#5865F2',
+            coverImage: data.coverImage,
+            role: data.role || 'member',
+            kicked: Boolean(data.kicked),
+            joinedAt: data.joinedAt ?? null,
+          });
+        });
+
+        recentlyCreatedServersRef.current.forEach((entry, srvId) => {
+          if (entry.expiresAt <= now) {
+            recentlyCreatedServersRef.current.delete(srvId);
+            return;
+          }
+          if (!serverMap.has(srvId)) {
+            serverMap.set(srvId, entry.membership);
+          }
+        });
+
+        const list = Array.from(serverMap.values()).sort((a, b) => {
+          const aMs =
+            a.joinedAt && typeof a.joinedAt.toMillis === 'function'
+              ? a.joinedAt.toMillis()
+              : Number.MAX_SAFE_INTEGER;
+          const bMs =
+            b.joinedAt && typeof b.joinedAt.toMillis === 'function'
+              ? b.joinedAt.toMillis()
+              : Number.MAX_SAFE_INTEGER;
+          return aMs - bMs;
+        });
+
         setMemberships(list);
         setMembershipsLoaded(true);
 
         setSelectedServerId((prev) => {
-          if (prev && list.some((m) => m.serverId === prev)) {
+          if (
+            prev &&
+            (list.some((m) => m.serverId === prev) || recentlyCreatedServersRef.current.has(prev))
+          ) {
             return prev;
           }
           const firstActive = list.find((m) => !m.kicked);
@@ -1118,6 +1167,7 @@ export default function App() {
         });
       },
       (error) => {
+        setMembershipsLoaded(true);
         handleFirestoreError(error, OperationType.LIST, path);
       }
     );
@@ -1453,14 +1503,32 @@ export default function App() {
     }
 
     const unsubs = activeList.map((m) => {
-      const q = query(
-        collection(db, 'servers', m.serverId, 'channels'),
-        orderBy('createdAt', 'asc')
-      );
+      const isPrivileged = m.role === 'owner' || m.role === 'vip';
+      const q = isPrivileged
+        ? collection(db, 'servers', m.serverId, 'channels')
+        : query(
+            collection(db, 'servers', m.serverId, 'channels'),
+            where('visibility', 'in', ['public', 'private'])
+          );
       return onSnapshot(
         q,
         (snapshot) => {
-          const list = snapshot.docs.map((d) => d.data() as TextChannel);
+          const list = snapshot.docs
+            .map((d) => d.data() as TextChannel)
+            .sort((a, b) => {
+              const aMs =
+                a.createdAt && typeof a.createdAt.toMillis === 'function'
+                  ? a.createdAt.toMillis()
+                  : Number.MAX_SAFE_INTEGER;
+              const bMs =
+                b.createdAt && typeof b.createdAt.toMillis === 'function'
+                  ? b.createdAt.toMillis()
+                  : Number.MAX_SAFE_INTEGER;
+              return aMs - bMs;
+            });
+          if (list.length === 0 && recentlyCreatedServersRef.current.has(m.serverId)) {
+            return;
+          }
           setChannelsByServer((prev) => ({
             ...prev,
             [m.serverId]: list,
@@ -1597,29 +1665,51 @@ export default function App() {
     });
   }, [channels]);
 
-  // Listen to active server document
+  // Listen to active server document (verify against server before removing stale membership)
   useEffect(() => {
     if (!authReady || !user || !isSelectedServerActive || !selectedServerId) {
       setActiveServer(null);
       return;
     }
 
+    let cancelled = false;
+    const serverRef = doc(db, 'servers', selectedServerId);
     const unsub = onSnapshot(
-      doc(db, 'servers', selectedServerId),
+      serverRef,
       (snap) => {
-        if (!snap.exists()) {
-          setActiveServer(null);
-          removeStaleMembership({ serverId: selectedServerId, uid: user.uid }).catch(() => {});
+        if (cancelled) return;
+        if (snap.exists()) {
+          setActiveServer(snap.data() as ChatServer);
           return;
         }
-        setActiveServer(snap.data() as ChatServer);
+        if (snap.metadata.fromCache || recentlyCreatedServersRef.current.has(selectedServerId)) {
+          return;
+        }
+        getDocFromServer(serverRef)
+          .then((serverSnap) => {
+            if (cancelled) return;
+            if (serverSnap.exists()) {
+              setActiveServer(serverSnap.data() as ChatServer);
+            } else {
+              setActiveServer(null);
+              removeStaleMembership({ serverId: selectedServerId, uid: user.uid }).catch(() => {});
+            }
+          })
+          .catch(() => {
+            // Keep state safe on transient offline/network errors
+          });
       },
       () => {
-        setActiveServer(null);
+        if (!cancelled && !recentlyCreatedServersRef.current.has(selectedServerId)) {
+          setActiveServer(null);
+        }
       }
     );
 
-    return () => unsub();
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, [authReady, user, isSelectedServerActive, selectedServerId]);
 
   // Listen to active server's soundboard (up to 50 clips)
@@ -1717,15 +1807,25 @@ export default function App() {
       return;
     }
 
-    const q = query(
-      collection(db, 'servers', selectedServerId, 'members'),
-      orderBy('joinedAt', 'asc')
-    );
+    const q = collection(db, 'servers', selectedServerId, 'members');
 
     const unsub = onSnapshot(
       q,
       (snapshot) => {
-        setMembers(snapshot.docs.map((d) => d.data() as ServerMember));
+        const list = snapshot.docs
+          .map((d) => d.data() as ServerMember)
+          .sort((a, b) => {
+            const aMs =
+              a.joinedAt && typeof a.joinedAt.toMillis === 'function'
+                ? a.joinedAt.toMillis()
+                : Number.MAX_SAFE_INTEGER;
+            const bMs =
+              b.joinedAt && typeof b.joinedAt.toMillis === 'function'
+                ? b.joinedAt.toMillis()
+                : Number.MAX_SAFE_INTEGER;
+            return aMs - bMs;
+          });
+        setMembers(list);
       },
       () => {
         setMembers([]);
@@ -2223,12 +2323,25 @@ export default function App() {
 
   const handleCreateServer = async (name: string, color: string) => {
     if (!user) return;
-    const { serverId, channelId } = await createServer({
+    const { serverId, channelId, server, membership, defaultChannel } = await createServer({
       name,
       iconColor: color,
       user,
       profile: userProfile,
     });
+    recentlyCreatedServersRef.current.set(serverId, {
+      membership,
+      expiresAt: Date.now() + 30_000,
+    });
+    setMemberships((prev) =>
+      prev.some((m) => m.serverId === serverId) ? prev : [...prev, membership]
+    );
+    setMembershipsLoaded(true);
+    setActiveServer(server);
+    setChannelsByServer((prev) => ({
+      ...prev,
+      [serverId]: prev[serverId]?.length ? prev[serverId] : [defaultChannel],
+    }));
     switchViewMode('servers');
     setSelectedServerId(serverId);
     setSelectedChannelId(channelId);
