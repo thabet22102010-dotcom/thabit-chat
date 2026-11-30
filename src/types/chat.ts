@@ -79,6 +79,95 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
 ];
 
 export type MemberRole = 'owner' | 'vip' | 'member';
+
+export interface VipPermissions {
+  banMembers: boolean;
+  kickMembers: boolean;
+  moderateVoice: boolean;
+  deleteMessages: boolean;
+  manageChannels: boolean;
+  manageServer: boolean;
+  manageSounds: boolean;
+}
+
+export const DEFAULT_VIP_PERMISSIONS: VipPermissions = {
+  banMembers: true,
+  kickMembers: true,
+  moderateVoice: true,
+  deleteMessages: true,
+  manageChannels: true,
+  manageServer: true,
+  manageSounds: true,
+};
+
+export const ALL_DENIED_VIP_PERMISSIONS: VipPermissions = {
+  banMembers: false,
+  kickMembers: false,
+  moderateVoice: false,
+  deleteMessages: false,
+  manageChannels: false,
+  manageServer: false,
+  manageSounds: false,
+};
+
+export const VIP_PERMISSION_META: Array<{
+  key: keyof VipPermissions;
+  label: string;
+  description: string;
+}> = [
+  {
+    key: 'banMembers',
+    label: 'حظر الأعضاء ورفع الحظر',
+    description: 'حظر الأعضاء نهائيًا أو إزالة الحظر عنهم في السيرفر',
+  },
+  {
+    key: 'kickMembers',
+    label: 'طرد وإخراج الأعضاء',
+    description: 'طرد الأعضاء أو إخراجهم مؤقتًا من السيرفر',
+  },
+  {
+    key: 'moderateVoice',
+    label: 'إدارة الصوت والقنوات الصوتية',
+    description: 'كتم المايك، عزل الصوت، نقل أو فصل الأعضاء من الروم الصوتي',
+  },
+  {
+    key: 'deleteMessages',
+    label: 'حذف الرسائل والمرفقات',
+    description: 'حذف رسائل الأعضاء داخل قنوات السيرفر',
+  },
+  {
+    key: 'manageChannels',
+    label: 'إدارة القنوات وطلبات الدخول',
+    description: 'إنشاء/تعديل/حذف القنوات والموافقة على دخول القنوات الخاصة',
+  },
+  {
+    key: 'manageServer',
+    label: 'تخصيص السيرفر',
+    description: 'تعديل اسم السيرفر، لونه، صورة الغلاف أو إعادة ضبطه',
+  },
+  {
+    key: 'manageSounds',
+    label: 'إدارة أصوات السيرفر',
+    description: 'رفع وحذف المقاطع الصوتية في مكتبة السيرفر',
+  },
+];
+
+export function resolveVipPermissions(
+  role?: MemberRole | null,
+  vipPermissions?: Partial<VipPermissions> | null
+): VipPermissions {
+  if (role === 'owner') return { ...DEFAULT_VIP_PERMISSIONS };
+  if (role !== 'vip') return { ...ALL_DENIED_VIP_PERMISSIONS };
+  return {
+    banMembers: vipPermissions?.banMembers ?? true,
+    kickMembers: vipPermissions?.kickMembers ?? true,
+    moderateVoice: vipPermissions?.moderateVoice ?? true,
+    deleteMessages: vipPermissions?.deleteMessages ?? true,
+    manageChannels: vipPermissions?.manageChannels ?? true,
+    manageServer: vipPermissions?.manageServer ?? true,
+    manageSounds: vipPermissions?.manageSounds ?? true,
+  };
+}
 export type ChannelType = 'text' | 'voice';
 export type ChannelVisibility = 'public' | 'private' | 'hidden';
 export type NotificationType =
@@ -352,6 +441,7 @@ export interface ServerMember {
   displayName: string;
   photoURL: string;
   role: MemberRole;
+  vipPermissions?: VipPermissions;
   inviteCode?: string;
   serverMuted?: boolean;
   serverDeafened?: boolean;

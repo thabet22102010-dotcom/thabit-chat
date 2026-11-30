@@ -90,6 +90,8 @@ interface UserContextMenuProps {
   onToggleServerDeafen?: () => Promise<void>;
   onToggleVip?: () => Promise<void>;
   onOpenRemoveChoice?: () => void;
+  canModerateVoice?: boolean;
+  canRemoveMembers?: boolean;
   onClose: () => void;
 }
 
@@ -112,6 +114,8 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
   onToggleServerDeafen,
   onToggleVip,
   onOpenRemoveChoice,
+  canModerateVoice,
+  canRemoveMembers,
   onClose,
 }) => {
   const [volDraft, setVolDraft] = useState(localVolume);
@@ -131,12 +135,15 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
 
   const isSelf = target.uid === currentUid;
   const targetRole = target.member?.role;
-  const canModerateMember =
+  const baseCanModerate =
     inServer &&
     !isSelf &&
     Boolean(target.member) &&
     ((isServerOwner && targetRole !== 'owner') ||
       (currentUserRole === 'vip' && targetRole === 'member'));
+  const allowVoiceModeration = baseCanModerate && (canModerateVoice ?? true);
+  const allowRemoveMember = baseCanModerate && (canRemoveMembers ?? true);
+  const canModerateMember = allowVoiceModeration || allowRemoveMember;
 
   const menuWidth = 300;
   const safeLeft =
@@ -336,7 +343,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
               صلاحيات السيرفر
             </p>
 
-            {canModerateMember && onToggleServerMute && (
+            {allowVoiceModeration && onToggleServerMute && (
               <button
                 type="button"
                 disabled={busy}
@@ -364,7 +371,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
               </button>
             )}
 
-            {canModerateMember && onToggleServerDeafen && (
+            {allowVoiceModeration && onToggleServerDeafen && (
               <button
                 type="button"
                 disabled={busy}
@@ -408,7 +415,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
               </button>
             )}
 
-            {canModerateMember && onOpenRemoveChoice && (
+            {allowRemoveMember && onOpenRemoveChoice && (
               <button
                 type="button"
                 onClick={() => {

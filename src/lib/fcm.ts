@@ -130,8 +130,8 @@ export async function showNativeCallNotification(params: {
     if (swReg && 'showNotification' in swReg) {
       await swReg.showNotification(params.title, {
         body: params.body,
-        icon: '/pwa-192x192.png',
-        badge: '/pwa-192x192.png',
+        icon: '/pwa-192x192.png?v=2',
+        badge: '/pwa-192x192.png?v=2',
         tag: params.tag || (params.callId ? `call_${params.callId}` : 'thabet_chat_notif'),
         requireInteraction: Boolean(params.callId),
         data: { url: targetUrl, callId: params.callId || '' },
@@ -145,7 +145,7 @@ export async function showNativeCallNotification(params: {
   try {
     const n = new Notification(params.title, {
       body: params.body,
-      icon: '/pwa-192x192.png',
+      icon: '/pwa-192x192.png?v=2',
       tag: params.tag,
     });
     n.onclick = () => {

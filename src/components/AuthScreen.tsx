@@ -27,9 +27,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       <header className="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-200 dark:border-white/[0.08]">
         <div className="flex items-center gap-3 shrink-0">
           <img
-            src="/icon.svg"
+            src="/app-icon.png?v=2"
             alt={`شعار ${FIXED_APP_NAME}`}
-            className="h-9 w-9 rounded-xl shrink-0"
+            className="h-9 w-9 rounded-xl shrink-0 object-cover"
           />
           <span className="font-display text-xl font-bold tracking-tight whitespace-nowrap">
             {FIXED_APP_NAME}

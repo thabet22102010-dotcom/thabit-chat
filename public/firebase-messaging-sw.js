@@ -22,8 +22,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
+      icon: '/pwa-192x192.png?v=2',
+      badge: '/pwa-192x192.png?v=2',
       tag: callId ? `call_${callId}` : 'thabet_chat_notif',
       renotify: true,
       requireInteraction: Boolean(callId),

@@ -788,7 +788,7 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
             )
           ) : sounds.length === 0 ? (
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              لا توجد مقاطع صوتية في مكتبتك. أضفها من صفحة الإعدادات (≤ 10 ثوانٍ).
+              لا توجد مقاطع صوتية في مكتبتك. أضفها من صفحة الإعدادات (≤ 30 ثانية).
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">

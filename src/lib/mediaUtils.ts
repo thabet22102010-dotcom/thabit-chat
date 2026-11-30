@@ -178,7 +178,7 @@ async function downsampleAudioToCompactWavDataUrl(
     );
   }
 
-  const sampleRates = [16000, 12000, 8000];
+  const sampleRates = [16000, 12000, 8000, 6000];
   for (const sr of sampleRates) {
     const length = Math.max(1, Math.ceil(durationSec * sr));
     const offline = new OfflineAudioContext(1, length, sr);

@@ -139,6 +139,7 @@ import {
   updateChannelPrivacy,
   updatePrivateCallTitle,
   updateServerProfile,
+  updateVipPermissions,
 } from './lib/chatService';
 import {
   ensureMessagingServiceWorker,
@@ -153,12 +154,19 @@ import {
 } from './lib/mediaUtils';
 import { parseMediaUrl, parseMusicBotCommand } from './lib/musicUtils';
 import {
+  installAudioUnlockListeners,
+  playNotificationSound,
+  startIncomingRingtone,
+  stopIncomingRingtone,
+} from './lib/soundEffects';
+import {
   BACKGROUND_PRESETS,
   DEFAULT_APP_SETTINGS,
   DEFAULT_AUDIO_SETTINGS,
   DEFAULT_NOTIFICATION_SETTINGS,
   FIXED_APP_NAME,
   VALIDATION_LIMITS,
+  resolveVipPermissions,
   type AppSettings,
   type AudioSettings,
   type BlockCategory,
@@ -224,11 +232,16 @@ import {
   PrivateCallStage,
 } from './components/PrivateCallStage';
 import {
+  DetachedStreamOverlay,
+  openDetachedStreamWindow,
+  type DetachedStreamInfo,
+} from './components/DetachedStreamOverlay';
+import {
   HoldToRecordMicButton,
   MessageAttachmentView,
   RenderLinkedText,
 } from './components/RichMessageContent';
-import { SettingsView } from './components/SettingsView';
+import { SettingsView, type OwnedServerVipGroup } from './components/SettingsView';
 import {
   UserContextMenu,
   useLongPress,
@@ -303,7 +316,8 @@ function formatMessageTime(ts: Timestamp | null): string {
 interface MemberRowItemProps {
   member: ServerMember;
   currentUid: string;
-  canModerate: boolean;
+  canModerateVoice: boolean;
+  canRemoveMember: boolean;
   localVol: number;
   onSelect: () => void;
   onToggleServerMute: () => void;
@@ -314,7 +328,8 @@ interface MemberRowItemProps {
 const MemberRowItem: React.FC<MemberRowItemProps> = ({
   member,
   currentUid,
-  canModerate,
+  canModerateVoice,
+  canRemoveMember,
   localVol,
   onSelect,
   onToggleServerMute,
@@ -324,6 +339,7 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
   const isMutedByOwner = Boolean(member.serverMuted);
   const isDeafenedByOwner = Boolean(member.serverDeafened);
   const longPress = useLongPress((pos) => onOpenContextMenu(pos));
+  const hasAnyMod = canModerateVoice || canRemoveMember;
 
   return (
     <div
@@ -384,7 +400,7 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
         </div>
       </button>
 
-      {canModerate ? (
+      {hasAnyMod ? (
         <div className="flex items-center gap-0.5 shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
           <button
             type="button"
@@ -395,28 +411,32 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
           >
             <Sliders className="h-3.5 w-3.5" />
           </button>
-          <button
-            type="button"
-            title={isMutedByOwner ? 'إلغاء كتم المايك' : 'كتم المايكروفون'}
-            aria-label={isMutedByOwner ? `إلغاء كتم مايك ${member.displayName}` : `كتم مايك ${member.displayName}`}
-            onClick={onToggleServerMute}
-            className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors cursor-pointer ${
-              isMutedByOwner
-                ? 'bg-red-500/15 text-red-500'
-                : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-800 dark:hover:text-white'
-            }`}
-          >
-            {isMutedByOwner ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-          </button>
-          <button
-            type="button"
-            title={`إزالة أو حظر ${member.displayName}`}
-            aria-label={`إزالة أو حظر ${member.displayName}`}
-            onClick={onOpenRemove}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-500 transition-colors cursor-pointer"
-          >
-            <UserMinus className="h-3.5 w-3.5" />
-          </button>
+          {canModerateVoice && (
+            <button
+              type="button"
+              title={isMutedByOwner ? 'إلغاء كتم المايك' : 'كتم المايكروفون'}
+              aria-label={isMutedByOwner ? `إلغاء كتم مايك ${member.displayName}` : `كتم مايك ${member.displayName}`}
+              onClick={onToggleServerMute}
+              className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                isMutedByOwner
+                  ? 'bg-red-500/15 text-red-500'
+                  : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-800 dark:hover:text-white'
+              }`}
+            >
+              {isMutedByOwner ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+            </button>
+          )}
+          {canRemoveMember && (
+            <button
+              type="button"
+              title={`إزالة أو حظر ${member.displayName}`}
+              aria-label={`إزالة أو حظر ${member.displayName}`}
+              onClick={onOpenRemove}
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-500 transition-colors cursor-pointer"
+            >
+              <UserMinus className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       ) : (
         member.uid !== currentUid && (
@@ -770,8 +790,17 @@ export default function App() {
   const [incomingCallerProfiles, setIncomingCallerProfiles] = useState<Record<string, UserProfile>>({});
   const [showAddCallParticipant, setShowAddCallParticipant] = useState(false);
 
+  // Voice desktop view controls (hide chat + detached stream overlay) & VIP settings cache
+  const [isVoiceChatHidden, setIsVoiceChatHidden] = useState(false);
+  const [detachedStream, setDetachedStream] = useState<DetachedStreamInfo | null>(null);
+  const [ownedServerMembersMap, setOwnedServerMembersMap] = useState<Record<string, ServerMember[]>>({});
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const prevChannelCountsRef = useRef<Record<string, number>>({});
+  const initializedChannelMsgsKeyRef = useRef<string | null>(null);
+  const seenChannelMsgIdsRef = useRef<Set<string>>(new Set());
+  const initializedDmMsgsKeyRef = useRef<string | null>(null);
+  const seenDmMsgIdsRef = useRef<Set<string>>(new Set());
   const initializedNotifsRef = useRef(false);
   const seenNotifIdsRef = useRef<Set<string>>(new Set());
   const initializedIncomingReqRef = useRef(false);
@@ -831,8 +860,34 @@ export default function App() {
   const activePrivateCallIdRef = useRef<string | null>(null);
 
   useEffect(() => {
+    installAudioUnlockListeners();
+  }, []);
+
+  useEffect(() => {
     activePrivateCallIdRef.current = privateCall.activeCallId;
   }, [privateCall.activeCallId]);
+
+  useEffect(() => {
+    if (!voice.activeVoice) {
+      setIsVoiceChatHidden(false);
+    }
+  }, [voice.activeVoice]);
+
+  useEffect(() => {
+    if (!voice.activeVoice && !privateCall.activeCallId) {
+      setDetachedStream(null);
+    }
+  }, [voice.activeVoice, privateCall.activeCallId]);
+
+  useEffect(() => {
+    if (!detachedStream) return;
+    const tracks = detachedStream.stream.getVideoTracks();
+    const handleEnded = () => setDetachedStream(null);
+    tracks.forEach((t) => t.addEventListener('ended', handleEnded));
+    return () => {
+      tracks.forEach((t) => t.removeEventListener('ended', handleEnded));
+    };
+  }, [detachedStream]);
 
   const notify = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -852,7 +907,7 @@ export default function App() {
     try {
       new Notification(title, {
         body,
-        icon: '/pwa-192x192.png',
+        icon: '/pwa-192x192.png?v=2',
       });
     } catch {
       // Ignore browser notification errors in restricted iframes
@@ -944,7 +999,15 @@ export default function App() {
         setDismissedCallIds(new Set());
         setIncomingCallerProfiles({});
         setShowAddCallParticipant(false);
+        setIsVoiceChatHidden(false);
+        setDetachedStream(null);
+        setOwnedServerMembersMap({});
+        stopIncomingRingtone();
         setContextMenuState(null);
+        initializedChannelMsgsKeyRef.current = null;
+        seenChannelMsgIdsRef.current.clear();
+        initializedDmMsgsKeyRef.current = null;
+        seenDmMsgIdsRef.current.clear();
         initializedNotifsRef.current = false;
         seenNotifIdsRef.current.clear();
         initializedIncomingReqRef.current = false;
@@ -1334,6 +1397,9 @@ export default function App() {
 
           notify(`${n.title}: ${n.body}`);
           triggerBrowserNotification(n.title, n.body);
+          if (n.type !== 'call_invite') {
+            playNotificationSound(n.type === 'dm_message' ? 'message' : 'request');
+          }
           if (n.type === 'call_invite' && n.callId) {
             showNativeCallNotification({
               title: n.title,
@@ -1557,6 +1623,39 @@ export default function App() {
     };
   }, [authReady, user, activePrivateCalls]);
 
+  // Active incoming call ringtone controller
+  const incomingCall = useMemo(() => {
+    if (!user) return null;
+    return (
+      activePrivateCalls.find(
+        (c) =>
+          c.id !== privateCall.activeCallId &&
+          c.id !== privateCall.joiningCallId &&
+          !dismissedCallIds.has(c.id) &&
+          !blockedUids.has(c.creatorId) &&
+          c.creatorId !== user.uid
+      ) || null
+    );
+  }, [
+    activePrivateCalls,
+    privateCall.activeCallId,
+    privateCall.joiningCallId,
+    dismissedCallIds,
+    blockedUids,
+    user,
+  ]);
+
+  useEffect(() => {
+    if (incomingCall) {
+      startIncomingRingtone();
+    } else {
+      stopIncomingRingtone();
+    }
+    return () => {
+      stopIncomingRingtone();
+    };
+  }, [incomingCall?.id]);
+
   // Listen to channels of ALL non-kicked joined servers (for instant unread counts & alerts)
   const activeMembershipsKey = useMemo(
     () =>
@@ -1634,6 +1733,7 @@ export default function App() {
             const body = `${ch.lastMessageSenderName || 'عضو'}: ${ch.lastMessageText || 'رسالة جديدة'}`;
             notify(`${title} — ${body}`);
             triggerBrowserNotification(title, body);
+            playNotificationSound('message');
           });
         },
         () => {
@@ -1919,12 +2019,79 @@ export default function App() {
     : myMemberRecord?.role || (selectedMembership?.role as MemberRole) || 'member';
   const isServerVip = !isServerOwner && myMemberRole === 'vip';
   const isServerPrivileged = isServerOwner || isServerVip;
+  const myVipPermissions = useMemo(
+    () => resolveVipPermissions(myMemberRole, myMemberRecord?.vipPermissions),
+    [myMemberRole, myMemberRecord?.vipPermissions]
+  );
+  const canBanMembers = myVipPermissions.banMembers;
+  const canKickMembers = myVipPermissions.kickMembers;
+  const canModerateVoice = myVipPermissions.moderateVoice;
+  const canDeleteMessages = myVipPermissions.deleteMessages;
+  const canManageChannels = myVipPermissions.manageChannels;
+  const canManageServer = myVipPermissions.manageServer;
+  const canManageSounds = myVipPermissions.manageSounds;
+  const canRemoveMembers = canKickMembers || canBanMembers;
 
-  // Listen to bans & channel access requests if server owner or VIP
+  // Listen to members of all servers owned by the user when inside Settings -> VIP permissions tab
+  const ownedServerIdsKey = useMemo(
+    () =>
+      memberships
+        .filter((m) => !m.kicked && m.role === 'owner')
+        .map((m) => m.serverId)
+        .sort()
+        .join(','),
+    [memberships]
+  );
+
   useEffect(() => {
-    if (!authReady || !user || !isSelectedServerActive || !selectedServerId || !isServerPrivileged) {
+    if (!authReady || !user || viewMode !== 'settings' || !ownedServerIdsKey) {
+      setOwnedServerMembersMap({});
+      return;
+    }
+    const ids = ownedServerIdsKey.split(',').filter(Boolean);
+    const unsubs = ids.map((srvId) =>
+      onSnapshot(
+        collection(db, 'servers', srvId, 'members'),
+        (snap) => {
+          const list = snap.docs
+            .map((d) => d.data() as ServerMember)
+            .sort((a, b) => {
+              const aMs =
+                a.joinedAt && typeof a.joinedAt.toMillis === 'function'
+                  ? a.joinedAt.toMillis()
+                  : Number.MAX_SAFE_INTEGER;
+              const bMs =
+                b.joinedAt && typeof b.joinedAt.toMillis === 'function'
+                  ? b.joinedAt.toMillis()
+                  : Number.MAX_SAFE_INTEGER;
+              return aMs - bMs;
+            });
+          setOwnedServerMembersMap((prev) => ({ ...prev, [srvId]: list }));
+        },
+        () => {}
+      )
+    );
+    return () => unsubs.forEach((u) => u());
+  }, [authReady, user, viewMode, ownedServerIdsKey]);
+
+  const ownedServersWithMembers = useMemo<OwnedServerVipGroup[]>(() => {
+    return memberships
+      .filter((m) => !m.kicked && m.role === 'owner')
+      .map((m) => ({
+        serverId: m.serverId,
+        serverName: m.serverName,
+        serverIconColor: m.serverIconColor,
+        members:
+          m.serverId === selectedServerId && members.length > 0
+            ? members
+            : ownedServerMembersMap[m.serverId] || [],
+      }));
+  }, [memberships, selectedServerId, members, ownedServerMembersMap]);
+
+  // Listen to bans & channel access requests according to granular permissions
+  useEffect(() => {
+    if (!authReady || !user || !isSelectedServerActive || !selectedServerId || !canBanMembers) {
       setBans([]);
-      setChannelAccessRequests([]);
       return;
     }
     const q = query(
@@ -1938,7 +2105,14 @@ export default function App() {
       },
       () => setBans([])
     );
+    return () => unsubBans();
+  }, [authReady, user, isSelectedServerActive, selectedServerId, canBanMembers]);
 
+  useEffect(() => {
+    if (!authReady || !user || !isSelectedServerActive || !selectedServerId || !canManageChannels) {
+      setChannelAccessRequests([]);
+      return;
+    }
     const reqQ = query(
       collection(db, 'servers', selectedServerId, 'channelAccessRequests'),
       orderBy('createdAt', 'desc')
@@ -1950,12 +2124,8 @@ export default function App() {
       },
       () => setChannelAccessRequests([])
     );
-
-    return () => {
-      unsubBans();
-      unsubReqs();
-    };
-  }, [authReady, user, isSelectedServerActive, selectedServerId, isServerPrivileged]);
+    return () => unsubReqs();
+  }, [authReady, user, isSelectedServerActive, selectedServerId, canManageChannels]);
 
   const canAccessChannel = useCallback(
     (ch: TextChannel | null | undefined) => {
@@ -2005,6 +2175,10 @@ export default function App() {
     }
 
     setMessagesLoading(true);
+    const channelKey = `${selectedServerId}:${selectedChannelId}`;
+    initializedChannelMsgsKeyRef.current = null;
+    seenChannelMsgIdsRef.current.clear();
+
     const q = query(
       collection(db, 'servers', selectedServerId, 'channels', selectedChannelId, 'messages'),
       orderBy('createdAt', 'asc'),
@@ -2014,8 +2188,36 @@ export default function App() {
     const unsub = onSnapshot(
       q,
       (snapshot) => {
-        setMessages(snapshot.docs.map((d) => d.data() as ChatMessage));
+        const list = snapshot.docs.map((d) => d.data() as ChatMessage);
+        setMessages(list);
         setMessagesLoading(false);
+
+        if (initializedChannelMsgsKeyRef.current !== channelKey) {
+          list.forEach((m) => seenChannelMsgIdsRef.current.add(m.id));
+          initializedChannelMsgsKeyRef.current = channelKey;
+          return;
+        }
+
+        const curSettings = notificationSettingsRef.current;
+        const isMuted =
+          !curSettings.enableServerMessages ||
+          curSettings.mutedServerIds.includes(selectedServerId) ||
+          curSettings.mutedChannelIds.includes(selectedChannelId);
+
+        snapshot.docChanges().forEach((change) => {
+          if (change.type !== 'added') return;
+          const m = change.doc.data() as ChatMessage;
+          if (seenChannelMsgIdsRef.current.has(m.id)) return;
+          seenChannelMsgIdsRef.current.add(m.id);
+          if (m.senderId === user.uid) return;
+          if (blockedUidsRef.current.has(m.senderId)) return;
+          if (isMuted) return;
+
+          const isMedia = Boolean(
+            m.attachmentId || m.voiceNoteId || m.memeUrl || m.soundUrl || m.mediaLinkUrl
+          );
+          playNotificationSound(isMedia ? 'media' : 'message');
+        });
       },
       () => {
         setMessagesLoading(false);
@@ -2141,6 +2343,7 @@ export default function App() {
           notifiedFriendReqFromUidsRef.current.add(req.fromUid);
           notify(`طلب صداقة جديد من ${req.fromName}`);
           triggerBrowserNotification('طلب صداقة جديد', `أرسل لك ${req.fromName} طلب صداقة`);
+          playNotificationSound('request');
         });
       },
       (err) => {
@@ -2221,11 +2424,15 @@ export default function App() {
 
     let cancelled = false;
     setDmLoading(true);
+    const dmKey = selectedFriend.dmId;
+    initializedDmMsgsKeyRef.current = null;
+    seenDmMsgIdsRef.current.clear();
+
     ensureDirectMessageThread({ uid: user.uid, friendUid: selectedFriend.uid }).catch(() => {});
     refreshFriendProfile({ uid: user.uid, friend: selectedFriend }).catch(() => {});
 
     const q = query(
-      collection(db, 'directMessages', selectedFriend.dmId, 'messages'),
+      collection(db, 'directMessages', dmKey, 'messages'),
       orderBy('createdAt', 'asc'),
       limit(150)
     );
@@ -2233,8 +2440,34 @@ export default function App() {
       q,
       (snap) => {
         if (cancelled) return;
-        setDmMessages(snap.docs.map((d) => d.data() as DirectMessage));
+        const list = snap.docs.map((d) => d.data() as DirectMessage);
+        setDmMessages(list);
         setDmLoading(false);
+
+        if (initializedDmMsgsKeyRef.current !== dmKey) {
+          list.forEach((m) => seenDmMsgIdsRef.current.add(m.id));
+          initializedDmMsgsKeyRef.current = dmKey;
+          return;
+        }
+
+        const curSettings = notificationSettingsRef.current;
+        const isMuted =
+          !curSettings.enableDirectMessages || curSettings.mutedDmIds.includes(dmKey);
+
+        snap.docChanges().forEach((change) => {
+          if (change.type !== 'added') return;
+          const m = change.doc.data() as DirectMessage;
+          if (seenDmMsgIdsRef.current.has(m.id)) return;
+          seenDmMsgIdsRef.current.add(m.id);
+          if (m.senderId === user.uid) return;
+          if (blockedUidsRef.current.has(m.senderId)) return;
+          if (isMuted) return;
+
+          const isMedia = Boolean(
+            m.attachmentId || m.voiceNoteId || m.memeUrl || m.soundUrl
+          );
+          playNotificationSound(isMedia ? 'media' : 'message');
+        });
       },
       () => {
         if (!cancelled) setDmLoading(false);
@@ -2417,6 +2650,8 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    stopIncomingRingtone();
+    setDetachedStream(null);
     if (voice.activeVoice) {
       await voice.leaveChannel();
     }
@@ -2429,6 +2664,7 @@ export default function App() {
   const handleStartPrivateCall = useCallback(
     async (target: { uid: string; displayName: string; photoURL?: string }) => {
       if (!user) return;
+      stopIncomingRingtone();
       if (voice.activeVoice) {
         await voice.leaveChannel();
       }
@@ -2454,6 +2690,7 @@ export default function App() {
   const handleJoinPrivateCall = useCallback(
     async (callId: string) => {
       if (!user) return;
+      stopIncomingRingtone();
       if (voice.activeVoice) {
         await voice.leaveChannel();
       }
@@ -2905,8 +3142,8 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B0E14] text-slate-500 dark:text-slate-400">
         <div className="text-center space-y-3">
-          <div className="mx-auto h-10 w-10 rounded-xl bg-indigo-600/20 flex items-center justify-center">
-            <img src="/icon.svg" alt={appDisplayName} className="h-7 w-7 rounded-lg" />
+          <div className="mx-auto h-10 w-10 rounded-xl bg-indigo-600/20 flex items-center justify-center overflow-hidden">
+            <img src="/app-icon.png?v=2" alt={appDisplayName} className="h-10 w-10 object-cover" />
           </div>
           <p className="text-sm font-medium">جارٍ تجهيز {appDisplayName}...</p>
         </div>
@@ -2938,8 +3175,8 @@ export default function App() {
         className="min-h-screen flex items-center justify-center p-4 bg-slate-50 dark:bg-[#0B0E14] text-slate-800 dark:text-slate-200"
       >
         <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-6 text-center space-y-4 shadow-xl">
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-indigo-600/15 flex items-center justify-center">
-            <img src="/icon.svg" alt={appDisplayName} className="h-8 w-8 rounded-lg" />
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-indigo-600/15 flex items-center justify-center overflow-hidden">
+            <img src="/app-icon.png?v=2" alt={appDisplayName} className="h-12 w-12 object-cover" />
           </div>
           {profileSyncError ? (
             <>
@@ -3009,7 +3246,7 @@ export default function App() {
   }
 
   const renderMemberRow = (member: ServerMember) => {
-    const canModerate =
+    const canActOnTarget =
       (isServerOwner && member.uid !== user.uid && member.role !== 'owner') ||
       (isServerVip && member.uid !== user.uid && member.role === 'member');
     const isMutedByOwner = Boolean(member.serverMuted);
@@ -3021,7 +3258,8 @@ export default function App() {
         key={member.uid}
         member={member}
         currentUid={user.uid}
-        canModerate={canModerate}
+        canModerateVoice={canActOnTarget && canModerateVoice}
+        canRemoveMember={canActOnTarget && canRemoveMembers}
         localVol={localVol}
         onSelect={() => setMemberActionTarget(member)}
         onToggleServerMute={() =>
@@ -3486,18 +3724,20 @@ export default function App() {
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     القنوات النصية
                   </span>
-                  <button
-                    type="button"
-                    title="إنشاء قناة نصية"
-                    aria-label="إنشاء قناة نصية"
-                    onClick={() => {
-                      setCreateChannelDefaultType('text');
-                      setShowCreateChannel(true);
-                    }}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
+                  {canManageChannels && (
+                    <button
+                      type="button"
+                      title="إنشاء قناة نصية"
+                      aria-label="إنشاء قناة نصية"
+                      onClick={() => {
+                        setCreateChannelDefaultType('text');
+                        setShowCreateChannel(true);
+                      }}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -3538,7 +3778,7 @@ export default function App() {
                             </span>
                           )}
                         </button>
-                        {isServerPrivileged && (
+                        {canManageChannels && (
                           <button
                             type="button"
                             title={`خصوصية قناة ${ch.name}`}
@@ -3552,7 +3792,7 @@ export default function App() {
                             <Sliders className="h-3.5 w-3.5" />
                           </button>
                         )}
-                        {isServerPrivileged && textChannels.length > 1 && (
+                        {canManageChannels && textChannels.length > 1 && (
                           <button
                             type="button"
                             title={`حذف قناة ${ch.name}`}
@@ -3588,32 +3828,40 @@ export default function App() {
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     القنوات الصوتية
                   </span>
-                  <button
-                    type="button"
-                    title="إنشاء قناة صوتية"
-                    aria-label="إنشاء قناة صوتية"
-                    onClick={() => {
-                      setCreateChannelDefaultType('voice');
-                      setShowCreateChannel(true);
-                    }}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
+                  {canManageChannels && (
+                    <button
+                      type="button"
+                      title="إنشاء قناة صوتية"
+                      aria-label="إنشاء قناة صوتية"
+                      onClick={() => {
+                        setCreateChannelDefaultType('voice');
+                        setShowCreateChannel(true);
+                      }}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
 
                 {visibleVoiceChannels.length === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCreateChannelDefaultType('voice');
-                      setShowCreateChannel(true);
-                    }}
-                    className="w-full rounded-xl border border-dashed border-slate-300 dark:border-white/10 px-3 py-2 text-xs text-slate-500 dark:text-slate-400 hover:border-indigo-500/40 hover:text-indigo-500 transition-colors text-right flex items-center gap-2 cursor-pointer"
-                  >
-                    <Headphones className="h-3.5 w-3.5 shrink-0" />
-                    <span>إضافة قناة صوتية</span>
-                  </button>
+                  canManageChannels ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreateChannelDefaultType('voice');
+                        setShowCreateChannel(true);
+                      }}
+                      className="w-full rounded-xl border border-dashed border-slate-300 dark:border-white/10 px-3 py-2 text-xs text-slate-500 dark:text-slate-400 hover:border-indigo-500/40 hover:text-indigo-500 transition-colors text-right flex items-center gap-2 cursor-pointer"
+                    >
+                      <Headphones className="h-3.5 w-3.5 shrink-0" />
+                      <span>إضافة قناة صوتية</span>
+                    </button>
+                  ) : (
+                    <p className="px-2 py-1.5 text-xs text-slate-400 dark:text-slate-500">
+                      لا توجد قنوات صوتية
+                    </p>
+                  )
                 ) : (
                   <div className="space-y-1.5">
                     {visibleVoiceChannels.map((vc) => {
@@ -3707,7 +3955,7 @@ export default function App() {
                               </span>
                             </button>
 
-                            {isServerPrivileged && (
+                            {canManageChannels && (
                               <>
                                 <button
                                   type="button"
@@ -4294,8 +4542,13 @@ export default function App() {
             memes={userMemes}
             audioSettings={audioSettings}
             isPrivileged={
-              voice.activeVoice.serverId === selectedServerId ? isServerPrivileged : false
+              voice.activeVoice.serverId === selectedServerId ? canDeleteMessages : false
             }
+            isChatHidden={viewMode === 'servers' && isVoiceChatHidden}
+            onToggleChatHidden={() => setIsVoiceChatHidden((v) => !v)}
+            onDetachStream={(info) => {
+              openDetachedStreamWindow(info, setDetachedStream).catch(() => {});
+            }}
             onSendVoiceMessage={async (payload) => {
               if (!voice.activeVoice) return;
               await sendMessage({
@@ -4375,13 +4628,16 @@ export default function App() {
                 photoURL: p.photoURL,
               })
             }
+            onDetachStream={(info) => {
+              openDetachedStreamWindow(info, setDetachedStream).catch(() => {});
+            }}
             onLeave={privateCall.leaveCall}
             onEndForAll={privateCall.endCallForAll}
           />
         )}
 
         {/* Center Viewport Content: Strictly isolated opaque containers per mode */}
-        {viewMode === 'home' ? (
+        {voice.activeVoice && viewMode === 'servers' && isVoiceChatHidden ? null : viewMode === 'home' ? (
           <HomeScreen
             key="view-home"
             displayName={currentDisplayName}
@@ -4555,6 +4811,13 @@ export default function App() {
             }}
             onOpenChangeNumericId={() => setShowChangeNumericIdModal(true)}
             onNotify={notify}
+            ownedServersWithMembers={ownedServersWithMembers}
+            onUpdateVipPermissions={async (serverId, targetUid, permissions) => {
+              await updateVipPermissions({ serverId, targetUid, permissions });
+            }}
+            onSetMemberRole={async (serverId, targetUid, role) => {
+              await setMemberRole({ serverId, targetUid, role });
+            }}
           />
         ) : viewMode === 'friends' ? (
           <DirectMessagePane
@@ -4737,14 +5000,16 @@ export default function App() {
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 لا توجد قنوات نصية في هذا السيرفر بعد.
               </p>
-              <button
-                type="button"
-                onClick={() => setShowCreateChannel(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition-colors cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                <span>إنشاء قناة نصية</span>
-              </button>
+              {canManageChannels && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateChannel(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition-colors cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>إنشاء قناة نصية</span>
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -4919,7 +5184,7 @@ export default function App() {
                     const isSenderOwner = activeServer.ownerId === msg.senderId;
                     const senderMember = members.find((m) => m.uid === msg.senderId);
                     const isSenderVip = senderMember?.role === 'vip';
-                    const canDelete = isServerPrivileged || msg.senderId === user.uid;
+                    const canDelete = canDeleteMessages || msg.senderId === user.uid;
 
                     return (
                       <ChannelMessageItem
@@ -5115,15 +5380,17 @@ export default function App() {
                 ) : allSoundClips.length === 0 ? (
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      لا توجد مقاطع صوتية محفوظة (الحد الأقصى 10 ثوانٍ للمقطع).
+                      لا توجد مقاطع صوتية محفوظة (الحد الأقصى {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثانية للمقطع).
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setShowServerSettings(true)}
-                      className="text-xs font-bold text-emerald-500 hover:underline cursor-pointer"
-                    >
-                      إضافة صوت للسيرفر
-                    </button>
+                    {canManageSounds && (
+                      <button
+                        type="button"
+                        onClick={() => setShowServerSettings(true)}
+                        className="text-xs font-bold text-emerald-500 hover:underline cursor-pointer"
+                      >
+                        إضافة صوت للسيرفر
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
@@ -5217,7 +5484,7 @@ export default function App() {
                     onClick={() =>
                       setChannelMediaDrawer((d) => (d === 'sounds' ? 'none' : 'sounds'))
                     }
-                    title="إرسال مقطع صوتي (≤ 10ث)"
+                    title={`إرسال مقطع صوتي (≤ ${VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC}ث)`}
                     aria-label="إرسال مقطع صوتي"
                     className={`hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
                       channelMediaDrawer === 'sounds'
@@ -5271,7 +5538,7 @@ export default function App() {
             <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
               الأعضاء · <span className="tabular-nums">{members.length}/{VALIDATION_LIMITS.MAX_SERVER_MEMBERS}</span>
             </span>
-            {isServerPrivileged && (
+            {canBanMembers && (
               <button
                 type="button"
                 onClick={() => setShowBannedModal(true)}
@@ -5328,7 +5595,7 @@ export default function App() {
                 الأعضاء · <span className="tabular-nums">{members.length}/{VALIDATION_LIMITS.MAX_SERVER_MEMBERS}</span>
               </span>
               <div className="flex items-center gap-1">
-                {isServerPrivileged && (
+                {canBanMembers && (
                   <button
                     type="button"
                     onClick={() => {
@@ -5580,6 +5847,8 @@ export default function App() {
           isSelf={memberActionTarget.uid === user.uid}
           isServerOwner={isServerOwner}
           currentUserRole={myMemberRole}
+          canModerateVoice={canModerateVoice}
+          canRemoveMembers={canRemoveMembers}
           localVolume={memberVolumes[memberActionTarget.uid] ?? 100}
           currentVoiceChannelId={memberVoiceChannelMap[memberActionTarget.uid] || null}
           voiceChannels={voiceChannels}
@@ -5698,6 +5967,9 @@ export default function App() {
           currentUid={user.uid}
           isServerOwner={isServerOwner}
           isServerPrivileged={isServerPrivileged}
+          canManageServer={canManageServer}
+          canManageSounds={canManageSounds}
+          canBanMembers={canBanMembers}
           members={members}
           serverSounds={serverSounds}
           bans={bans}
@@ -5810,6 +6082,8 @@ export default function App() {
         <RemoveMemberChoiceModal
           member={removeMemberTarget}
           serverName={activeServer.name}
+          canKick={canKickMembers}
+          canBan={canBanMembers}
           onFullKick={async () => {
             await kickMemberFull({
               serverId: activeServer.id,
@@ -5986,16 +6260,7 @@ export default function App() {
         />
       )}
 
-      {(() => {
-        const incomingCall = activePrivateCalls.find(
-          (c) =>
-            c.id !== privateCall.activeCallId &&
-            c.id !== privateCall.joiningCallId &&
-            !dismissedCallIds.has(c.id) &&
-            !blockedUids.has(c.creatorId) &&
-            c.creatorId !== user.uid
-        );
-        if (!incomingCall) return null;
+      {incomingCall && (() => {
         const friendMatch = friends.find((f) => f.uid === incomingCall.creatorId);
         const callerProfile: UserProfile | null =
           incomingCallerProfiles[incomingCall.creatorId] ||
@@ -6015,14 +6280,18 @@ export default function App() {
             call={incomingCall}
             callerProfile={callerProfile}
             joining={privateCall.joiningCallId === incomingCall.id}
-            onAccept={() => handleJoinPrivateCall(incomingCall.id)}
-            onDecline={() =>
+            onAccept={() => {
+              stopIncomingRingtone();
+              return handleJoinPrivateCall(incomingCall.id);
+            }}
+            onDecline={() => {
+              stopIncomingRingtone();
               setDismissedCallIds((prev) => {
                 const next = new Set(prev);
                 next.add(incomingCall.id);
                 return next;
-              })
-            }
+              });
+            }}
           />
         );
       })()}
@@ -6036,6 +6305,8 @@ export default function App() {
           inServer={Boolean(viewMode === 'servers' && activeServer)}
           isServerOwner={isServerOwner}
           currentUserRole={myMemberRole}
+          canModerateVoice={canModerateVoice}
+          canRemoveMembers={canRemoveMembers}
           localVolume={memberVolumes[contextMenuState.target.uid] ?? 100}
           isBlocked={blockedUids.has(contextMenuState.target.uid)}
           onChangeLocalVolume={(vol) => {
@@ -6157,6 +6428,13 @@ export default function App() {
           destructive={confirmState.destructive}
           onConfirm={confirmState.onConfirm}
           onClose={() => setConfirmState(null)}
+        />
+      )}
+
+      {detachedStream && (
+        <DetachedStreamOverlay
+          item={detachedStream}
+          onClose={() => setDetachedStream(null)}
         />
       )}
 

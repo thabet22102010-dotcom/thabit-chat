@@ -1258,7 +1258,12 @@ export async function sendMessage(params: {
               ? { soundTitle: params.soundTitle.slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) }
               : {}),
             ...(params.soundDuration
-              ? { soundDuration: Math.min(10, Math.max(0.1, Number(params.soundDuration))) }
+              ? {
+                  soundDuration: Math.min(
+                    VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC,
+                    Math.max(0.1, Number(params.soundDuration))
+                  ),
+                }
               : {}),
           }
         : {}),
@@ -2095,7 +2100,12 @@ export async function sendDirectMessage(params: {
             ? { soundTitle: params.soundTitle.slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN) }
             : {}),
           ...(params.soundDuration
-            ? { soundDuration: Math.min(10, Math.max(0.1, Number(params.soundDuration))) }
+            ? {
+                soundDuration: Math.min(
+                  VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC,
+                  Math.max(0.1, Number(params.soundDuration))
+                ),
+              }
             : {}),
         }
       : {}),
@@ -2605,6 +2615,19 @@ export async function setMemberRole(params: {
   const batch = writeBatch(db);
   batch.update(doc(db, 'servers', params.serverId, 'members', params.targetUid), {
     role: params.role,
+    ...(params.role === 'vip'
+      ? {
+          vipPermissions: {
+            banMembers: true,
+            kickMembers: true,
+            moderateVoice: true,
+            deleteMessages: true,
+            manageChannels: true,
+            manageServer: true,
+            manageSounds: true,
+          },
+        }
+      : {}),
   });
   batch.update(doc(db, 'users', params.targetUid, 'memberships', params.serverId), {
     role: params.role,
@@ -2633,6 +2656,37 @@ export async function setMemberRole(params: {
     } catch {
       // Ignore secondary sync error
     }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateVipPermissions(params: {
+  serverId: string;
+  targetUid: string;
+  permissions: {
+    banMembers: boolean;
+    kickMembers: boolean;
+    moderateVoice: boolean;
+    deleteMessages: boolean;
+    manageChannels: boolean;
+    manageServer: boolean;
+    manageSounds: boolean;
+  };
+}): Promise<void> {
+  const path = `servers/${params.serverId}/members/${params.targetUid}`;
+  try {
+    await updateDoc(doc(db, 'servers', params.serverId, 'members', params.targetUid), {
+      vipPermissions: {
+        banMembers: Boolean(params.permissions.banMembers),
+        kickMembers: Boolean(params.permissions.kickMembers),
+        moderateVoice: Boolean(params.permissions.moderateVoice),
+        deleteMessages: Boolean(params.permissions.deleteMessages),
+        manageChannels: Boolean(params.permissions.manageChannels),
+        manageServer: Boolean(params.permissions.manageServer),
+        manageSounds: Boolean(params.permissions.manageSounds),
+      },
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

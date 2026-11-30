@@ -25,6 +25,7 @@ import {
   Save,
   Server,
   ShieldBan,
+  ShieldCheck,
   Sliders,
   Sparkles,
   Sun,
@@ -44,21 +45,33 @@ import {
 import {
   BACKGROUND_PRESETS,
   DEFAULT_APP_SETTINGS,
+  DEFAULT_VIP_PERMISSIONS,
   FIXED_APP_NAME,
   VALIDATION_LIMITS,
+  VIP_PERMISSION_META,
+  resolveVipPermissions,
   type AppSettings,
   type AudioSettings,
   type BlockCategory,
   type BlockedServer,
   type SavedRecentAccount,
+  type ServerMember,
   type SoundClip,
   type UserBlock,
   type UserFriend,
   type UserMeme,
   type UserProfile,
+  type VipPermissions,
 } from '../types/chat';
 
-type SettingsTab = 'account' | 'appearance' | 'audio' | 'blocks' | 'media';
+export interface OwnedServerVipGroup {
+  serverId: string;
+  serverName: string;
+  serverIconColor: string;
+  members: ServerMember[];
+}
+
+type SettingsTab = 'account' | 'appearance' | 'audio' | 'blocks' | 'media' | 'vip';
 
 interface SettingsViewProps {
   user: User;
@@ -91,6 +104,17 @@ interface SettingsViewProps {
   onOpenProfilePreview: (numericIdOrUid: string) => void;
   onOpenChangeNumericId: () => void;
   onNotify: (msg: string) => void;
+  ownedServersWithMembers?: OwnedServerVipGroup[];
+  onUpdateVipPermissions?: (
+    serverId: string,
+    targetUid: string,
+    permissions: VipPermissions
+  ) => Promise<void>;
+  onSetMemberRole?: (
+    serverId: string,
+    targetUid: string,
+    role: 'vip' | 'member'
+  ) => Promise<void>;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -124,11 +148,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenProfilePreview,
   onOpenChangeNumericId,
   onNotify,
+  ownedServersWithMembers = [],
+  onUpdateVipPermissions,
+  onSetMemberRole,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('account');
   const [micDevices, setMicDevices] = useState<{ deviceId: string; label: string }[]>([]);
   const [refreshingMics, setRefreshingMics] = useState(false);
   const [enablingPush, setEnablingPush] = useState(false);
+  const [savingVipKey, setSavingVipKey] = useState<string | null>(null);
+  const [expandedServerMemberAddId, setExpandedServerMemberAddId] = useState<string | null>(null);
 
   const loadAudioInputDevices = async () => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
@@ -368,6 +397,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             id: 'media' as const,
             label: `الميمز والأصوات (${userMemes.length}/${userSounds.length})`,
             icon: Sparkles,
+          },
+          {
+            id: 'vip' as const,
+            label: `صلاحيات VIP (${ownedServersWithMembers.reduce(
+              (acc, grp) => acc + grp.members.filter((m) => m.role === 'vip').length,
+              0
+            )})`,
+            icon: ShieldCheck,
           },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -1368,7 +1405,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <div>
                       <h2 className="font-display text-base font-bold">مكتبة الأصوات (Soundboard)</h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        الحد الأقصى للمقطع الواحد <strong>10 ثوانٍ فقط</strong>.
+                        الحد الأقصى للمقطع الواحد <strong>{VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثانية</strong>.
                       </p>
                     </div>
                   </div>
@@ -1392,7 +1429,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      <span>اختر صوت (≤ 10 ث)</span>
+                      <span>اختر صوت (≤ {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ث)</span>
                       <input
                         id="upload-sound-input"
                         type="file"
@@ -1439,7 +1476,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                 {userSounds.length === 0 ? (
                   <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                    لا توجد مقاطع صوتية بعد. يمكنك إضافة حتى {VALIDATION_LIMITS.MAX_USER_SOUNDS} مقطعًا (≤ 10 ثوانٍ).
+                    لا توجد مقاطع صوتية بعد. يمكنك إضافة حتى {VALIDATION_LIMITS.MAX_USER_SOUNDS} مقطعًا (≤ {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثانية).
                   </p>
                 ) : (
                   <div className="space-y-2 max-h-96 overflow-y-auto">
@@ -1477,6 +1514,320 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 )}
               </section>
+            </div>
+          )}
+
+          {activeTab === 'vip' && (
+            <div className="space-y-5">
+              <section className="rounded-2xl border border-violet-500/25 bg-violet-500/[0.06] p-5 space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white shrink-0">
+                    <ShieldCheck className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-base font-bold">إدارة صلاحيات أعضاء VIP</h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      تحكّم بشكل مستقل بصلاحيات كل عضو يحمل رتبة VIP في السيرفرات التي تملكها، أو امنح/اسحب الرتبة مباشرة.
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {ownedServersWithMembers.length === 0 ? (
+                <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-8 text-center space-y-2">
+                  <Server className="h-8 w-8 mx-auto text-slate-400" />
+                  <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                    لا تملك أي سيرفر حاليًا
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    عند إنشاء سيرفر جديد ومنح رتبة VIP لأحد الأعضاء، سيظهر هنا لتخصيص صلاحياته (الحظر، الطرد، إدارة الصوت، القنوات، الرسائل، الأصوات، وتخصيص السيرفر).
+                  </p>
+                </section>
+              ) : (
+                <div className="space-y-4">
+                  {ownedServersWithMembers.map((group) => {
+                    const vipMembers = group.members.filter((m) => m.role === 'vip');
+                    const regularMembers = group.members.filter((m) => m.role === 'member');
+                    const showAddMemberList = expandedServerMemberAddId === group.serverId;
+
+                    return (
+                      <section
+                        key={group.serverId}
+                        className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              style={{ backgroundColor: group.serverIconColor }}
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white"
+                            >
+                              {group.serverName.slice(0, 1)}
+                            </span>
+                            <div className="min-w-0">
+                              <h3 className="font-display text-sm font-bold truncate">
+                                {group.serverName}
+                              </h3>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {vipMembers.length} عضو VIP · {group.members.length} إجمالي الأعضاء
+                              </p>
+                            </div>
+                          </div>
+
+                          {onSetMemberRole && regularMembers.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedServerMemberAddId((cur) =>
+                                  cur === group.serverId ? null : group.serverId
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/35 bg-violet-500/15 px-3 py-1.5 text-xs font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-500/25 cursor-pointer"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              <span>{showAddMemberList ? 'إخفاء الأعضاء' : 'منح VIP لعضو'}</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {showAddMemberList && onSetMemberRole && (
+                          <div className="rounded-xl border border-violet-500/25 bg-white dark:bg-[#161B26] p-3 space-y-2">
+                            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                              اختر عضوًا لترقيته إلى رتبة VIP:
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+                              {regularMembers.map((member) => {
+                                const busyKey = `role_${group.serverId}_${member.uid}`;
+                                return (
+                                  <div
+                                    key={member.uid}
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-2.5 py-2"
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <Avatar src={member.photoURL} name={member.displayName} size="sm" />
+                                      <span className="text-xs font-semibold truncate">
+                                        {member.displayName}
+                                      </span>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={savingVipKey === busyKey}
+                                      onClick={async () => {
+                                        setSavingVipKey(busyKey);
+                                        try {
+                                          await onSetMemberRole(group.serverId, member.uid, 'vip');
+                                          onNotify(`تم منح ${member.displayName} رتبة VIP`);
+                                        } catch (err) {
+                                          onNotify(
+                                            err instanceof Error ? err.message : 'تعذّر تحديث الرتبة'
+                                          );
+                                        } finally {
+                                          setSavingVipKey(null);
+                                        }
+                                      }}
+                                      className="rounded-lg bg-violet-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-violet-500 disabled:opacity-50 shrink-0 cursor-pointer"
+                                    >
+                                      {savingVipKey === busyKey ? 'جارٍ...' : 'ترقية VIP'}
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {vipMembers.length === 0 ? (
+                          <p className="rounded-xl border border-dashed border-slate-300 dark:border-white/15 py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                            لا يوجد أعضاء VIP في هذا السيرفر حاليًا.
+                          </p>
+                        ) : (
+                          <div className="space-y-3">
+                            {vipMembers.map((vip) => {
+                              const resolvedPerms = resolveVipPermissions(vip.role, vip.vipPermissions);
+                              const memberBusy =
+                                savingVipKey?.startsWith(`${group.serverId}_${vip.uid}`) ?? false;
+                              const roleBusy = savingVipKey === `role_${group.serverId}_${vip.uid}`;
+
+                              return (
+                                <div
+                                  key={vip.uid}
+                                  className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4 space-y-3.5"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/10">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <Avatar src={vip.photoURL} name={vip.displayName} size="sm" />
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <p className="text-xs font-bold truncate">
+                                            {vip.displayName}
+                                          </p>
+                                          <span className="inline-flex items-center gap-0.5 rounded bg-violet-600/20 px-1.5 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-300 border border-violet-500/30">
+                                            <Sparkles className="h-2.5 w-2.5" />
+                                            <span>VIP</span>
+                                          </span>
+                                        </div>
+                                        {vip.numericId && (
+                                          <p
+                                            className="text-[10px] font-mono text-slate-500 dark:text-slate-400"
+                                            dir="ltr"
+                                          >
+                                            ID: {vip.numericId}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      {onUpdateVipPermissions && (
+                                        <>
+                                          <button
+                                            type="button"
+                                            disabled={memberBusy}
+                                            onClick={async () => {
+                                              const key = `${group.serverId}_${vip.uid}_all`;
+                                              setSavingVipKey(key);
+                                              try {
+                                                await onUpdateVipPermissions(group.serverId, vip.uid, {
+                                                  ...DEFAULT_VIP_PERMISSIONS,
+                                                });
+                                                onNotify(`تم تفعيل كافة صلاحيات VIP لـ ${vip.displayName}`);
+                                              } catch (err) {
+                                                onNotify(
+                                                  err instanceof Error ? err.message : 'تعذّر حفظ الصلاحيات'
+                                                );
+                                              } finally {
+                                                setSavingVipKey(null);
+                                              }
+                                            }}
+                                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
+                                          >
+                                            تفعيل الكل
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={memberBusy}
+                                            onClick={async () => {
+                                              const key = `${group.serverId}_${vip.uid}_none`;
+                                              setSavingVipKey(key);
+                                              try {
+                                                await onUpdateVipPermissions(group.serverId, vip.uid, {
+                                                  banMembers: false,
+                                                  kickMembers: false,
+                                                  moderateVoice: false,
+                                                  deleteMessages: false,
+                                                  manageChannels: false,
+                                                  manageServer: false,
+                                                  manageSounds: false,
+                                                });
+                                                onNotify(`تم تعطيل صلاحيات VIP لـ ${vip.displayName}`);
+                                              } catch (err) {
+                                                onNotify(
+                                                  err instanceof Error ? err.message : 'تعذّر حفظ الصلاحيات'
+                                                );
+                                              } finally {
+                                                setSavingVipKey(null);
+                                              }
+                                            }}
+                                            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-50 cursor-pointer"
+                                          >
+                                            تعطيل الكل
+                                          </button>
+                                        </>
+                                      )}
+
+                                      {onSetMemberRole && (
+                                        <button
+                                          type="button"
+                                          disabled={roleBusy}
+                                          onClick={async () => {
+                                            setSavingVipKey(`role_${group.serverId}_${vip.uid}`);
+                                            try {
+                                              await onSetMemberRole(group.serverId, vip.uid, 'member');
+                                              onNotify(`تم سحب رتبة VIP من ${vip.displayName}`);
+                                            } catch (err) {
+                                              onNotify(
+                                                err instanceof Error ? err.message : 'تعذّر سحب الرتبة'
+                                              );
+                                            } finally {
+                                              setSavingVipKey(null);
+                                            }
+                                          }}
+                                          className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-bold text-red-600 dark:text-red-400 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
+                                        >
+                                          {roleBusy ? 'جارٍ...' : 'سحب VIP'}
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    {VIP_PERMISSION_META.map((item) => {
+                                      const enabled = resolvedPerms[item.key];
+                                      const toggleKey = `${group.serverId}_${vip.uid}_${item.key}`;
+                                      return (
+                                        <label
+                                          key={item.key}
+                                          className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 transition-colors ${
+                                            enabled
+                                              ? 'border-violet-500/35 bg-violet-500/[0.07]'
+                                              : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14]'
+                                          } cursor-pointer`}
+                                        >
+                                          <div className="min-w-0">
+                                            <p className="text-xs font-bold truncate">{item.label}</p>
+                                            <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                                              {item.description}
+                                            </p>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={enabled}
+                                            disabled={!onUpdateVipPermissions || savingVipKey === toggleKey}
+                                            onClick={async () => {
+                                              if (!onUpdateVipPermissions) return;
+                                              const nextPerms: VipPermissions = {
+                                                ...resolvedPerms,
+                                                [item.key]: !enabled,
+                                              };
+                                              setSavingVipKey(toggleKey);
+                                              try {
+                                                await onUpdateVipPermissions(
+                                                  group.serverId,
+                                                  vip.uid,
+                                                  nextPerms
+                                                );
+                                              } catch (err) {
+                                                onNotify(
+                                                  err instanceof Error ? err.message : 'تعذّر تحديث الصلاحية'
+                                                );
+                                              } finally {
+                                                setSavingVipKey(null);
+                                              }
+                                            }}
+                                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                                              enabled ? 'bg-violet-600' : 'bg-slate-300 dark:bg-white/15'
+                                            }`}
+                                          >
+                                            <span
+                                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                                enabled ? '-translate-x-6' : '-translate-x-1'
+                                              }`}
+                                            />
+                                          </button>
+                                        </label>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

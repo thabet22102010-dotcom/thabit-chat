@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   HeadphoneOff,
   Maximize2,
   Mic,
@@ -27,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
+import type { DetachedStreamInfo } from './DetachedStreamOverlay';
 import { StreamVideo } from './VoiceStage';
 import type { RemotePeerMedia } from '../hooks/useVoiceChannel';
 import {
@@ -67,6 +69,7 @@ interface PrivateCallStageProps {
     pos: { clientX: number; clientY: number },
     participant: VoiceParticipant
   ) => void;
+  onDetachStream?: (info: DetachedStreamInfo) => void;
   onLeave: () => void;
   onEndForAll: () => void;
 }
@@ -110,6 +113,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
   onRenameCall,
   onChangePeerVolume,
   onOpenUserContextMenu,
+  onDetachStream,
   onLeave,
   onEndForAll,
 }) => {
@@ -119,6 +123,16 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
   const [volumeTargetUid, setVolumeTargetUid] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(call.title);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const stageRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) setIsFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
 
   const isMiniCommunity = call.isMiniCommunity || call.invitedUids.length >= 3;
   const connectedUids = new Set(participants.map((p) => p.uid));
@@ -174,13 +188,44 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
 
   const hasAnyVideo = tiles.some((t) => t.kind === 'camera' || t.kind === 'screen');
   const activeSpotlight = spotlightKey ? tiles.find((t) => t.key === spotlightKey) || null : null;
+  const primaryStreamTile =
+    activeSpotlight ||
+    tiles.find((t) => t.kind === 'screen' && t.stream) ||
+    tiles.find((t) => t.kind === 'camera' && t.stream) ||
+    null;
   const volumeTarget =
     volumeTargetUid ? participants.find((p) => p.uid === volumeTargetUid) || null : null;
 
+  const toggleStageFullscreen = async () => {
+    const el = stageRef.current;
+    if (!el) {
+      setIsFullscreen((v) => !v);
+      return;
+    }
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      } else if (el.requestFullscreen) {
+        await el.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        setIsFullscreen((v) => !v);
+      }
+    } catch {
+      setIsFullscreen((v) => !v);
+    }
+  };
+
   return (
     <section
+      ref={stageRef}
       aria-label={isMiniCommunity ? 'مساحة المجتمع الصغير' : 'مكالمة خاصة'}
-      className="border-b border-indigo-500/30 bg-slate-100 dark:bg-[#0D121D] shrink-0"
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-[80] flex flex-col bg-[#080B10]'
+          : 'border-b border-indigo-500/30 bg-slate-100 dark:bg-[#0D121D] shrink-0'
+      }
     >
       {/* Top Bar */}
       <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-indigo-500/[0.08] dark:bg-indigo-950/35">
@@ -364,6 +409,42 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
             <Music className="h-3.5 w-3.5" />
           </button>
 
+          {hasAnyVideo && (
+            <button
+              type="button"
+              onClick={toggleStageFullscreen}
+              title={isFullscreen ? 'إنهاء ملء الشاشة' : 'عرض البث بملء الشاشة'}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
+                isFullscreen
+                  ? 'bg-violet-600 text-white'
+                  : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+              }`}
+            >
+              {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{isFullscreen ? 'إنهاء التكبير' : 'ملء الشاشة'}</span>
+            </button>
+          )}
+
+          {primaryStreamTile?.stream && onDetachStream && (
+            <button
+              type="button"
+              onClick={() =>
+                onDetachStream({
+                  key: primaryStreamTile.key,
+                  stream: primaryStreamTile.stream!,
+                  title: primaryStreamTile.displayName,
+                  mirrored: primaryStreamTile.mirrored,
+                  isScreen: primaryStreamTile.kind === 'screen',
+                })
+              }
+              title="نزع الشاشة إلى نافذة مستقلة"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">نزع الشاشة</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onLeave}
@@ -424,9 +505,17 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
 
       {/* Stage Area */}
       {expanded && (
-        <div className="px-4 py-3 space-y-2.5">
+        <div
+          className={`px-4 py-3 space-y-2.5 ${
+            isFullscreen ? 'flex-1 min-h-0 flex flex-col justify-center overflow-y-auto' : ''
+          }`}
+        >
           {activeSpotlight ? (
-            <div className="relative w-full h-64 sm:h-80 rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-[#080B10]">
+            <div
+              className={`relative w-full rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-[#080B10] ${
+                isFullscreen ? 'flex-1 min-h-[340px]' : 'h-[44vh] min-h-[300px] lg:h-[56vh]'
+              }`}
+            >
               {activeSpotlight.stream ? (
                 <StreamVideo
                   stream={activeSpotlight.stream}
@@ -469,15 +558,22 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
               </div>
             </div>
           ) : hasAnyVideo ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto">
+            <div
+              className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 overflow-y-auto ${
+                isFullscreen ? 'flex-1 min-h-0' : 'max-h-[64vh]'
+              }`}
+            >
               {tiles.map((tile) => {
                 const isLocal = tile.uid === currentUid;
                 const localVol = peerVolumes[tile.uid] ?? 100;
+                const isScreenTile = tile.kind === 'screen';
                 return (
                   <div
                     key={tile.key}
                     className={`relative rounded-xl overflow-hidden border bg-slate-900 ${
-                      tile.kind === 'screen' ? 'sm:col-span-2 aspect-video max-h-60' : 'aspect-video max-h-48'
+                      isScreenTile
+                        ? 'sm:col-span-2 lg:col-span-3 aspect-video min-h-[280px] lg:min-h-[420px] max-h-[60vh]'
+                        : 'aspect-video min-h-[180px] max-h-60'
                     } ${
                       tile.isSpeaking
                         ? 'border-emerald-400 ring-2 ring-emerald-400/70'

@@ -1379,6 +1379,8 @@ export const MemberActionModal: React.FC<{
   onMoveVoiceChannel?: (targetChannelId: string, targetChannelName: string) => Promise<void>;
   onOpenRemoveChoice?: () => void;
   onBlockUser?: () => Promise<void>;
+  canModerateVoice?: boolean;
+  canRemoveMembers?: boolean;
   onNotify: (msg: string) => void;
   onClose: () => void;
 }> = ({
@@ -1399,6 +1401,8 @@ export const MemberActionModal: React.FC<{
   onMoveVoiceChannel,
   onOpenRemoveChoice,
   onBlockUser,
+  canModerateVoice,
+  canRemoveMembers,
   onNotify,
   onClose,
 }) => {
@@ -1412,10 +1416,13 @@ export const MemberActionModal: React.FC<{
     setVolDraft(localVolume);
   }, [localVolume]);
 
-  const canModerateMember =
+  const baseCanModerate =
     !isSelf &&
     ((isServerOwner && member.role !== 'owner') ||
       (currentUserRole === 'vip' && member.role === 'member'));
+  const allowVoiceModeration = baseCanModerate && (canModerateVoice ?? true);
+  const allowRemoveMember = baseCanModerate && (canRemoveMembers ?? true);
+  const canModerateMember = allowVoiceModeration || allowRemoveMember;
   const otherVoiceChannels = voiceChannels.filter((c) => c.id !== currentVoiceChannelId);
 
   return (
@@ -1582,7 +1589,7 @@ export const MemberActionModal: React.FC<{
             </p>
 
             <div className="grid grid-cols-2 gap-2">
-              {onToggleServerMute && (
+              {allowVoiceModeration && onToggleServerMute && (
                 <button
                   type="button"
                   disabled={busyAction}
@@ -1605,7 +1612,7 @@ export const MemberActionModal: React.FC<{
                 </button>
               )}
 
-              {onToggleServerDeafen && (
+              {allowVoiceModeration && onToggleServerDeafen && (
                 <button
                   type="button"
                   disabled={busyAction}
@@ -1633,7 +1640,7 @@ export const MemberActionModal: React.FC<{
               )}
             </div>
 
-            {currentVoiceChannelId && onDisconnectFromVoice && (
+            {allowVoiceModeration && currentVoiceChannelId && onDisconnectFromVoice && (
               <button
                 type="button"
                 disabled={busyAction}
@@ -1653,7 +1660,7 @@ export const MemberActionModal: React.FC<{
               </button>
             )}
 
-            {currentVoiceChannelId && otherVoiceChannels.length > 0 && onMoveVoiceChannel && (
+            {allowVoiceModeration && currentVoiceChannelId && otherVoiceChannels.length > 0 && onMoveVoiceChannel && (
               <div className="flex items-center gap-2 pt-1">
                 <select
                   value={targetMoveChannelId}
@@ -1688,7 +1695,7 @@ export const MemberActionModal: React.FC<{
               </div>
             )}
 
-            {onOpenRemoveChoice && (
+            {allowRemoveMember && onOpenRemoveChoice && (
               <button
                 type="button"
                 onClick={() => {
@@ -1737,6 +1744,9 @@ export const ServerSettingsModal: React.FC<{
   currentUid: string;
   isServerOwner: boolean;
   isServerPrivileged: boolean;
+  canManageServer?: boolean;
+  canManageSounds?: boolean;
+  canBanMembers?: boolean;
   members: ServerMember[];
   serverSounds: SoundClip[];
   bans: ServerBan[];
@@ -1760,6 +1770,9 @@ export const ServerSettingsModal: React.FC<{
   currentUid,
   isServerOwner,
   isServerPrivileged,
+  canManageServer,
+  canManageSounds,
+  canBanMembers,
   members,
   serverSounds,
   bans,
@@ -1775,6 +1788,9 @@ export const ServerSettingsModal: React.FC<{
   onNotify,
   onClose,
 }) => {
+  const allowManageServer = isServerOwner || (canManageServer ?? isServerPrivileged);
+  const allowManageSounds = isServerOwner || (canManageSounds ?? isServerPrivileged);
+  const allowBanMembers = isServerOwner || (canBanMembers ?? isServerPrivileged);
   const [tab, setTab] = useState<'members' | 'sounds' | 'bans' | 'customize'>('members');
   const [soundTitle, setSoundTitle] = useState('');
   const [soundData, setSoundData] = useState<{ audioDataUrl: string; durationSec: number } | null>(null);
@@ -1847,7 +1863,7 @@ export const ServerSettingsModal: React.FC<{
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3">
             <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              المقاطع الصوتية بالسيرفر (≤ 10ث)
+              المقاطع الصوتية بالسيرفر (≤ {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC}ث)
             </p>
             <p className="text-base font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
               {serverSounds.length} / {VALIDATION_LIMITS.MAX_SERVER_SOUNDS}
@@ -1879,7 +1895,7 @@ export const ServerSettingsModal: React.FC<{
           >
             الأصوات ({serverSounds.length}/50)
           </button>
-          {isServerPrivileged && (
+          {allowManageServer && (
             <button
               type="button"
               onClick={() => setTab('customize')}
@@ -1892,7 +1908,7 @@ export const ServerSettingsModal: React.FC<{
               تخصيص السيرفر
             </button>
           )}
-          {isServerPrivileged && (
+          {allowBanMembers && (
             <button
               type="button"
               onClick={() => setTab('bans')}
@@ -1992,7 +2008,7 @@ export const ServerSettingsModal: React.FC<{
           </div>
         )}
 
-        {tab === 'customize' && isServerPrivileged && (
+        {tab === 'customize' && allowManageServer && (
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -2203,7 +2219,7 @@ export const ServerSettingsModal: React.FC<{
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  <span>اختر صوت (≤ 10ث)</span>
+                  <span>اختر صوت (≤ {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC}ث)</span>
                   <input
                     id="upload-server-sound-input"
                     type="file"
@@ -2274,7 +2290,7 @@ export const ServerSettingsModal: React.FC<{
                         </p>
                       </div>
                     </div>
-                    {(isServerPrivileged || clip.createdBy === currentUid) && (
+                    {(allowManageSounds || clip.createdBy === currentUid) && (
                       <button
                         type="button"
                         onClick={() => onDeleteServerSound(clip.id)}
@@ -2291,7 +2307,7 @@ export const ServerSettingsModal: React.FC<{
           </div>
         )}
 
-        {tab === 'bans' && isServerPrivileged && (
+        {tab === 'bans' && allowBanMembers && (
           <div className="space-y-2 max-h-80 overflow-y-auto">
             {bans.length === 0 ? (
               <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -2449,11 +2465,13 @@ export const InviteFriendToServerModal: React.FC<{
 export const RemoveMemberChoiceModal: React.FC<{
   member: ServerMember;
   serverName: string;
+  canKick?: boolean;
+  canBan?: boolean;
   onSoftKick: () => Promise<void>;
   onFullKick: () => Promise<void>;
   onPermanentBan: () => Promise<void>;
   onClose: () => void;
-}> = ({ member, serverName, onSoftKick, onFullKick, onPermanentBan, onClose }) => {
+}> = ({ member, serverName, canKick = true, canBan = true, onSoftKick, onFullKick, onPermanentBan, onClose }) => {
   const [submitting, setSubmitting] = useState<'soft' | 'full' | 'ban' | null>(null);
 
   return (
@@ -2464,74 +2482,80 @@ export const RemoveMemberChoiceModal: React.FC<{
         </p>
 
         <div className="space-y-2.5">
-          <button
-            type="button"
-            disabled={submitting !== null}
-            onClick={async () => {
-              setSubmitting('full');
-              try {
-                await onFullKick();
-                onClose();
-              } finally {
-                setSubmitting(null);
-              }
-            }}
-            className="w-full text-right rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            <div className="flex items-center gap-2 text-sm font-bold text-indigo-700 dark:text-indigo-300 mb-1">
-              <UserMinus className="h-4 w-4 shrink-0" />
-              <span>{submitting === 'full' ? 'جارٍ الطرد...' : 'طرد من السيرفر (Kick)'}</span>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              يُزال العضو من السيرفر ومن قائمته، ويمكنه العودة لاحقًا فقط عبر رابط دعوة جديد.
-            </p>
-          </button>
+          {canKick && (
+            <>
+              <button
+                type="button"
+                disabled={submitting !== null}
+                onClick={async () => {
+                  setSubmitting('full');
+                  try {
+                    await onFullKick();
+                    onClose();
+                  } finally {
+                    setSubmitting(null);
+                  }
+                }}
+                className="w-full text-right rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <div className="flex items-center gap-2 text-sm font-bold text-indigo-700 dark:text-indigo-300 mb-1">
+                  <UserMinus className="h-4 w-4 shrink-0" />
+                  <span>{submitting === 'full' ? 'جارٍ الطرد...' : 'طرد من السيرفر (Kick)'}</span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  يُزال العضو من السيرفر ومن قائمته، ويمكنه العودة لاحقًا فقط عبر رابط دعوة جديد.
+                </p>
+              </button>
 
-          <button
-            type="button"
-            disabled={submitting !== null}
-            onClick={async () => {
-              setSubmitting('soft');
-              try {
-                await onSoftKick();
-                onClose();
-              } finally {
-                setSubmitting(null);
-              }
-            }}
-            className="w-full text-right rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            <div className="flex items-center gap-2 text-sm font-bold text-amber-700 dark:text-amber-300 mb-1">
-              <UserMinus className="h-4 w-4 shrink-0" />
-              <span>{submitting === 'soft' ? 'جارٍ الإخراج...' : 'إخراج عادي (مع إبقاء السيرفر)'}</span>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              يُزال العضو من السيرفر، لكن يبقى السيرفر ظاهرًا في قائمته ويستطيع إعادة الدخول بضغطة واحدة.
-            </p>
-          </button>
+              <button
+                type="button"
+                disabled={submitting !== null}
+                onClick={async () => {
+                  setSubmitting('soft');
+                  try {
+                    await onSoftKick();
+                    onClose();
+                  } finally {
+                    setSubmitting(null);
+                  }
+                }}
+                className="w-full text-right rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <div className="flex items-center gap-2 text-sm font-bold text-amber-700 dark:text-amber-300 mb-1">
+                  <UserMinus className="h-4 w-4 shrink-0" />
+                  <span>{submitting === 'soft' ? 'جارٍ الإخراج...' : 'إخراج عادي (مع إبقاء السيرفر)'}</span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  يُزال العضو من السيرفر، لكن يبقى السيرفر ظاهرًا في قائمته ويستطيع إعادة الدخول بضغطة واحدة.
+                </p>
+              </button>
+            </>
+          )}
 
-          <button
-            type="button"
-            disabled={submitting !== null}
-            onClick={async () => {
-              setSubmitting('ban');
-              try {
-                await onPermanentBan();
-                onClose();
-              } finally {
-                setSubmitting(null);
-              }
-            }}
-            className="w-full text-right rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            <div className="flex items-center gap-2 text-sm font-bold text-red-600 dark:text-red-400 mb-1">
-              <Ban className="h-4 w-4 shrink-0" />
-              <span>{submitting === 'ban' ? 'جارٍ الحظر...' : 'حظر نهائي من السيرفر'}</span>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              يُمنع العضو من الدخول إلى السيرفر نهائيًا (حتى عبر روابط الدعوة)، ويختفي السيرفر من قائمته.
-            </p>
-          </button>
+          {canBan && (
+            <button
+              type="button"
+              disabled={submitting !== null}
+              onClick={async () => {
+                setSubmitting('ban');
+                try {
+                  await onPermanentBan();
+                  onClose();
+                } finally {
+                  setSubmitting(null);
+                }
+              }}
+              className="w-full text-right rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <div className="flex items-center gap-2 text-sm font-bold text-red-600 dark:text-red-400 mb-1">
+                <Ban className="h-4 w-4 shrink-0" />
+                <span>{submitting === 'ban' ? 'جارٍ الحظر...' : 'حظر نهائي من السيرفر'}</span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                يُمنع العضو من الدخول إلى السيرفر نهائيًا (حتى عبر روابط الدعوة)، ويختفي السيرفر من قائمته.
+              </p>
+            </button>
+          )}
         </div>
 
         <div className="flex justify-end pt-1">

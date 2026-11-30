@@ -2,10 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  ExternalLink,
+  EyeOff,
   HeadphoneOff,
   Headphones,
   Maximize2,
   MessageSquare,
+  MessageSquareOff,
   Mic,
   MicOff,
   Minimize2,
@@ -31,6 +34,7 @@ import {
   RenderLinkedText,
 } from './RichMessageContent';
 import { useLongPress } from './UserContextMenu';
+import type { DetachedStreamInfo } from './DetachedStreamOverlay';
 import type { RemotePeerMedia } from '../hooks/useVoiceChannel';
 import { prepareFileForChunkedUpload, type PreparedChunkedMedia } from '../lib/mediaUtils';
 import {
@@ -117,6 +121,9 @@ interface VoiceStageProps {
   memes: UserMeme[];
   audioSettings: AudioSettings;
   isPrivileged: boolean;
+  isChatHidden?: boolean;
+  onToggleChatHidden?: () => void;
+  onDetachStream?: (info: DetachedStreamInfo) => void;
   onSendVoiceMessage: (payload: {
     text: string;
     memeUrl?: string;
@@ -180,6 +187,9 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
   memes,
   audioSettings,
   isPrivileged,
+  isChatHidden = false,
+  onToggleChatHidden,
+  onDetachStream,
   onSendVoiceMessage,
   onDeleteVoiceMessage,
   onNotify,
@@ -202,7 +212,25 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
   const [sendingChat, setSendingChat] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [spotlightKey, setSpotlightKey] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  useEffect(() => {
+    if (isChatHidden && showLinkedChat) {
+      setShowLinkedChat(false);
+    }
+  }, [isChatHidden, showLinkedChat]);
 
   useEffect(() => {
     if (showLinkedChat) {
@@ -268,11 +296,44 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
 
   const hasAnyVideo = tiles.some((t) => t.kind === 'camera' || t.kind === 'screen');
   const activeSpotlight = spotlightKey ? tiles.find((t) => t.key === spotlightKey) || null : null;
+  const primaryStreamTile =
+    activeSpotlight ||
+    tiles.find((t) => t.kind === 'screen' && t.stream) ||
+    tiles.find((t) => t.kind === 'camera' && t.stream) ||
+    null;
+
+  const toggleStageFullscreen = async () => {
+    const el = stageContainerRef.current;
+    if (!el) {
+      setIsFullscreen((v) => !v);
+      return;
+    }
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      } else if (el.requestFullscreen) {
+        await el.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        setIsFullscreen((v) => !v);
+      }
+    } catch {
+      setIsFullscreen((v) => !v);
+    }
+  };
 
   return (
     <section
+      ref={stageContainerRef}
       aria-label="منصة القناة الصوتية والمرئية"
-      className="border-b border-slate-200 dark:border-white/[0.06] bg-slate-100 dark:bg-[#0D1119] shrink-0"
+      className={`${
+        isFullscreen
+          ? 'fixed inset-0 z-[80] flex flex-col bg-[#080B10]'
+          : isChatHidden
+          ? 'flex-1 min-h-0 flex flex-col border-b border-slate-200 dark:border-white/[0.06] bg-slate-100 dark:bg-[#0D1119]'
+          : 'border-b border-slate-200 dark:border-white/[0.06] bg-slate-100 dark:bg-[#0D1119] shrink-0'
+      }`}
     >
       {/* Top strip */}
       <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -404,6 +465,58 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             )}
           </button>
 
+          {onToggleChatHidden && (
+            <button
+              type="button"
+              onClick={onToggleChatHidden}
+              title={isChatHidden ? 'إظهار الشات' : 'إخفاء الشات لتكبير مساحة البث'}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
+                isChatHidden
+                  ? 'bg-indigo-600 text-white hover:bg-indigo-500'
+                  : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+              }`}
+            >
+              {isChatHidden ? <MessageSquare className="h-3.5 w-3.5" /> : <MessageSquareOff className="h-3.5 w-3.5" />}
+              <span>{isChatHidden ? 'إظهار الشات' : 'إخفاء الشات'}</span>
+            </button>
+          )}
+
+          {hasAnyVideo && (
+            <button
+              type="button"
+              onClick={toggleStageFullscreen}
+              title={isFullscreen ? 'إنهاء ملء الشاشة' : 'عرض البث بملء الشاشة'}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
+                isFullscreen
+                  ? 'bg-violet-600 text-white hover:bg-violet-500'
+                  : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+              }`}
+            >
+              {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{isFullscreen ? 'إنهاء التكبير' : 'ملء الشاشة'}</span>
+            </button>
+          )}
+
+          {primaryStreamTile?.stream && onDetachStream && (
+            <button
+              type="button"
+              onClick={() =>
+                onDetachStream({
+                  key: primaryStreamTile.key,
+                  stream: primaryStreamTile.stream!,
+                  title: primaryStreamTile.displayName,
+                  mirrored: primaryStreamTile.mirrored,
+                  isScreen: primaryStreamTile.kind === 'screen',
+                })
+              }
+              title="نزع الشاشة إلى نافذة مستقلة"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">نزع الشاشة</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onLeave}
@@ -430,7 +543,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
         <div className="px-4 pb-3 border-t border-slate-200 dark:border-white/[0.06] pt-2.5">
           {soundClips.length === 0 ? (
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              لا توجد مقاطع صوتية محفوظة بعد. يمكنك إضافتها من الإعدادات أو إعدادات السيرفر (بحد أقصى 10 ثوانٍ للمقطع).
+              لا توجد مقاطع صوتية محفوظة بعد. يمكنك إضافتها من الإعدادات أو إعدادات السيرفر (بحد أقصى {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثانية للمقطع).
             </p>
           ) : (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -455,10 +568,20 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
 
       {/* Video / Participant Stage */}
       {expanded && (
-        <div className="px-4 pb-3">
+        <div
+          className={`px-4 pb-3 ${
+            isFullscreen || isChatHidden ? 'flex-1 min-h-0 flex flex-col justify-center overflow-y-auto' : ''
+          }`}
+        >
           {activeSpotlight ? (
-            <div className="space-y-2.5">
-              <div className="relative w-full h-64 sm:h-80 rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-[#080B10]">
+            <div className={isFullscreen || isChatHidden ? 'flex-1 min-h-0 flex flex-col' : 'space-y-2.5'}>
+              <div
+                className={`relative w-full rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-[#080B10] ${
+                  isFullscreen || isChatHidden
+                    ? 'flex-1 min-h-[340px]'
+                    : 'h-[44vh] min-h-[320px] sm:h-[52vh] lg:h-[58vh]'
+                }`}
+              >
                 {activeSpotlight.stream ? (
                   <StreamVideo
                     stream={activeSpotlight.stream}
@@ -471,11 +594,11 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                   </div>
                 )}
 
-                <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex items-center justify-between gap-2">
+                <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/85 via-black/45 to-transparent flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-white truncate">
                     {activeSpotlight.displayName}
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {activeSpotlight.uid !== currentUid && (
                       <button
                         type="button"
@@ -486,28 +609,63 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                         <span>الصوت ({peerVolumes[activeSpotlight.uid] ?? 100}%)</span>
                       </button>
                     )}
+                    {activeSpotlight.stream && onDetachStream && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onDetachStream({
+                            key: activeSpotlight.key,
+                            stream: activeSpotlight.stream!,
+                            title: activeSpotlight.displayName,
+                            mirrored: activeSpotlight.mirrored,
+                            isScreen: activeSpotlight.kind === 'screen',
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600/80 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 cursor-pointer"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>نزع الشاشة</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={toggleStageFullscreen}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/25 cursor-pointer"
+                    >
+                      {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                      <span>{isFullscreen ? 'إنهاء ملء الشاشة' : 'ملء الشاشة'}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setSpotlightKey(null)}
                       className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/25 cursor-pointer"
                     >
-                      <Minimize2 className="h-3.5 w-3.5" />
-                      <span>إلغاء التكبير</span>
+                      <EyeOff className="h-3.5 w-3.5" />
+                      <span>إلغاء التركيز</span>
                     </button>
                   </div>
                 </div>
               </div>
             </div>
           ) : hasAnyVideo ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto">
+            <div
+              className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 overflow-y-auto ${
+                isFullscreen || isChatHidden ? 'flex-1 min-h-0' : 'max-h-[66vh]'
+              }`}
+            >
               {tiles.map((tile) => {
                 const isLocal = tile.uid === currentUid;
                 const localVol = peerVolumes[tile.uid] ?? 100;
+                const isScreenTile = tile.kind === 'screen';
                 return (
                   <div
                     key={tile.key}
                     className={`relative rounded-xl overflow-hidden border bg-slate-900 ${
-                      tile.kind === 'screen' ? 'sm:col-span-2 aspect-video max-h-60' : 'aspect-video max-h-48'
+                      isScreenTile
+                        ? isFullscreen || isChatHidden
+                          ? 'sm:col-span-2 lg:col-span-3 aspect-video min-h-[340px] lg:min-h-[480px] max-h-[72vh]'
+                          : 'sm:col-span-2 lg:col-span-3 aspect-video min-h-[280px] sm:min-h-[340px] lg:min-h-[430px] max-h-[60vh]'
+                        : 'aspect-video min-h-[180px] max-h-64'
                     } ${
                       tile.isSpeaking
                         ? 'border-emerald-400 ring-2 ring-emerald-400/70'
@@ -518,7 +676,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                       <StreamVideo
                         stream={tile.stream}
                         mirrored={tile.mirrored}
-                        className={tile.kind === 'screen' ? '!object-contain' : ''}
+                        className={isScreenTile ? '!object-contain' : ''}
                       />
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#121722]">
@@ -556,10 +714,30 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                             <Sliders className="h-3.5 w-3.5" />
                           </button>
                         )}
+                        {tile.stream && onDetachStream && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onDetachStream({
+                                key: tile.key,
+                                stream: tile.stream!,
+                                title: tile.displayName,
+                                mirrored: tile.mirrored,
+                                isScreen: isScreenTile,
+                              })
+                            }
+                            title="نزع الشاشة"
+                            aria-label={`نزع شاشة ${tile.displayName}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600/80 text-white hover:bg-emerald-500 cursor-pointer"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         {tile.stream && (
                           <button
                             type="button"
                             onClick={() => setSpotlightKey(tile.key)}
+                            title="تكبير العرض (Spotlight)"
                             aria-label="تكبير العرض"
                             className="flex h-7 w-7 items-center justify-center rounded-lg bg-black/50 text-white hover:bg-black/75 cursor-pointer"
                           >
