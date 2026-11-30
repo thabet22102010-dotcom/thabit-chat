@@ -94,7 +94,7 @@ export const StreamVideo: React.FC<StreamVideoProps> = ({
       autoPlay
       playsInline
       muted
-      className={`w-full h-full object-cover bg-[#080B10] ${mirrored ? '-scale-x-100' : ''} ${className}`}
+      className={`w-full h-full object-cover bg-[#12111A] ${mirrored ? '-scale-x-100' : ''} ${className}`}
     />
   );
 };
@@ -355,8 +355,8 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
         isFullscreen
           ? 'fixed inset-0 z-[95] w-screen h-screen flex flex-col bg-black p-0 m-0 overflow-hidden'
           : isChatHidden
-          ? 'flex-1 min-h-0 flex flex-col border-b border-slate-200 dark:border-white/[0.06] bg-slate-100 dark:bg-[#0D1119]'
-          : 'border-b border-slate-200 dark:border-white/[0.06] bg-slate-100 dark:bg-[#0D1119] shrink-0'
+          ? 'flex-1 min-h-0 flex flex-col border-b border-white/[0.06] bg-[#161420]'
+          : 'border-b border-white/[0.06] bg-[#161420] shrink-0'
       }`}
     >
       {/* YouTube-style Full-Screen Stream Mode on PC */}
@@ -375,14 +375,14 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                 className="!object-contain bg-black"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-[#080B10]">
+              <div className="w-full h-full flex items-center justify-center bg-[#12111A]">
                 <Avatar src={fullscreenTile.photoURL} name={fullscreenTile.displayName} size="lg" />
               </div>
             )}
           </ZoomableStreamCanvas>
 
           {/* Floating top-right Fullscreen controls */}
-          <div className="absolute top-3 right-3 z-30 flex items-center gap-1.5 flex-wrap rounded-2xl border border-white/15 bg-black/70 backdrop-blur-md px-2.5 py-1.5 text-white shadow-2xl">
+          <div className="absolute top-3 right-3 z-30 flex items-center gap-1.5 flex-wrap rounded-2xl border border-white/10 bg-[#161420]/90 backdrop-blur-md px-2.5 py-1.5 text-white shadow-2xl">
             <span className="text-xs font-bold truncate max-w-[32vw] px-1">
               {fullscreenTile.displayName}
             </span>
@@ -396,7 +396,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                     onClick={() => setSpotlightKey(vt.key)}
                     className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
                       vt.key === fullscreenTile.key
-                        ? 'bg-indigo-600 text-white'
+                        ? 'bg-[#7B61FF] text-white'
                         : 'bg-white/10 text-slate-200 hover:bg-white/20'
                     }`}
                   >
@@ -443,7 +443,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                   })
                 }
                 title="نزع الشاشة"
-                className="inline-flex items-center gap-1 rounded-xl bg-emerald-600/85 hover:bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-white cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl bg-[#38E8C6] hover:brightness-105 px-2.5 py-1.5 text-xs font-bold text-[#111018] cursor-pointer"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">نزع الشاشة</span>
@@ -453,7 +453,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             <button
               type="button"
               onClick={toggleStageFullscreen}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#7B61FF] hover:bg-[#6A4FF0] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
             >
               <Minimize2 className="h-3.5 w-3.5" />
               <span>إنهاء ملء الشاشة</span>
@@ -465,15 +465,15 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
       {/* Top strip */}
       <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#38E8C6]">
             <Headphones className="h-4 w-4 shrink-0" />
-            <span className="truncate">{channelName}</span>
-            <span className="font-mono tabular-nums opacity-75">
+            <span className="truncate text-white">{channelName}</span>
+            <span className="font-mono tabular-nums text-slate-400">
               ({participants.length}/{VALIDATION_LIMITS.MAX_VOICE_PARTICIPANTS})
             </span>
           </div>
           {(serverMuted || serverDeafened) && (
-            <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+            <span className="text-[11px] font-semibold text-amber-400">
               {serverDeafened ? '· معزول الصوت من المالك' : '· مكتوم من المالك'}
             </span>
           )}
@@ -487,8 +487,8 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             title={isMuted || isDeafened ? 'إلغاء كتم المايك' : 'كتم المايكروفون'}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               isMuted || isDeafened
-                ? 'bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                ? 'bg-red-500/15 text-red-300 border border-red-500/30'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             {isMuted || isDeafened ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -504,8 +504,8 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             title={isDeafened ? 'إلغاء عزل الصوت' : 'عزل الصوت (Deafen)'}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               isDeafened
-                ? 'bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                ? 'bg-red-500/15 text-red-300 border border-red-500/30'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             {isDeafened ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -520,8 +520,8 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             title={isCameraOn ? 'إيقاف الكاميرا' : 'تشغيل الكاميرا'}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               isCameraOn
-                ? 'bg-indigo-600 text-white hover:bg-indigo-500'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             {isCameraOn ? <Video className="h-3.5 w-3.5" /> : <VideoOff className="h-3.5 w-3.5" />}
@@ -536,7 +536,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
               onClick={onSwitchCamera}
               title={cameraFacingMode === 'user' ? 'تدوير إلى الكاميرا الخلفية' : 'تدوير إلى الكاميرا الأمامية'}
               aria-label="تبديل الكاميرا الأمامية والخلفية"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/25 transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#7B61FF]/40 bg-[#7B61FF]/15 px-3 py-1.5 text-xs font-semibold text-[#B3A4FF] hover:bg-[#7B61FF]/25 transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
             >
               <SwitchCamera className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">تبديل الكاميرا</span>
@@ -549,8 +549,8 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             title={isScreenSharing ? 'إيقاف مشاركة الشاشة' : 'بث شاشة الهاتف أو الكمبيوتر'}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               isScreenSharing
-                ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                ? 'bg-[#38E8C6] text-[#111018] font-bold hover:brightness-105'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             {isScreenSharing ? <Monitor className="h-3.5 w-3.5" /> : <MonitorOff className="h-3.5 w-3.5" />}
@@ -566,7 +566,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               showSoundboard
                 ? 'bg-amber-600 text-white'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             <Music className="h-3.5 w-3.5" />
@@ -579,14 +579,14 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             title="دردشة القناة الصوتية"
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               showLinkedChat
-                ? 'bg-indigo-600 text-white'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                ? 'bg-[#7B61FF] text-white'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             <MessageSquare className="h-3.5 w-3.5" />
             <span>دردشة الصوت</span>
             {channelMessages.length > 0 && (
-              <span className="rounded-full bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-mono tabular-nums">
+              <span className="rounded-full bg-[#7B61FF]/25 px-1.5 py-0.5 text-[10px] font-mono tabular-nums">
                 {channelMessages.length}
               </span>
             )}
@@ -599,8 +599,8 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
               title={isChatHidden ? 'إظهار الشات' : 'إخفاء الشات لتكبير مساحة البث'}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
                 isChatHidden
-                  ? 'bg-indigo-600 text-white hover:bg-indigo-500'
-                  : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                  ? 'bg-[#7B61FF] text-white hover:bg-[#6A4FF0]'
+                  : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
               }`}
             >
               {isChatHidden ? <MessageSquare className="h-3.5 w-3.5" /> : <MessageSquareOff className="h-3.5 w-3.5" />}
@@ -615,8 +615,8 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
               title={isFullscreen ? 'إنهاء ملء الشاشة' : 'عرض البث بملء الشاشة'}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
                 isFullscreen
-                  ? 'bg-violet-600 text-white hover:bg-violet-500'
-                  : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                  ? 'bg-[#7B61FF] text-white hover:bg-[#6A4FF0]'
+                  : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
               }`}
             >
               {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
@@ -637,7 +637,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                 })
               }
               title="نزع الشاشة إلى نافذة مستقلة"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#38E8C6]/35 bg-[#38E8C6]/15 px-3 py-1.5 text-xs font-semibold text-[#38E8C6] hover:bg-[#38E8C6]/25 transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">نزع الشاشة</span>
@@ -658,7 +658,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
             type="button"
             onClick={() => setExpanded((e) => !e)}
             aria-label={expanded ? 'تصغير منصة الصوت' : 'توسيع منصة الصوت'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-[#222030] text-slate-300 hover:bg-[#29273A] hover:text-white cursor-pointer"
           >
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
@@ -667,9 +667,9 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
 
       {/* Quick Soundboard Bar */}
       {showSoundboard && (
-        <div className="px-4 pb-3 border-t border-slate-200 dark:border-white/[0.06] pt-2.5">
+        <div className="px-4 pb-3 border-t border-white/[0.06] pt-2.5">
           {soundClips.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-400">
               لا توجد مقاطع صوتية محفوظة بعد. يمكنك إضافتها من الإعدادات أو إعدادات السيرفر (بحد أقصى {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثانية للمقطع).
             </p>
           ) : (
@@ -679,11 +679,11 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                   key={clip.id}
                   type="button"
                   onClick={() => onPlaySound(clip)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#38E8C6]/30 bg-[#38E8C6]/15 px-3 py-1.5 text-xs font-semibold text-[#38E8C6] hover:bg-[#38E8C6]/25 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Volume2 className="h-3.5 w-3.5 shrink-0" />
                   <span>{clip.title}</span>
-                  <span className="text-[10px] font-mono opacity-75">
+                  <span className="text-[10px] font-mono opacity-80">
                     {clip.durationSec.toFixed(1)}s
                   </span>
                 </button>
@@ -703,7 +703,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
           {activeSpotlight ? (
             <div className={isFullscreen || isChatHidden ? 'flex-1 min-h-0 flex flex-col' : 'space-y-2.5'}>
               <div
-                className={`relative w-full rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-[#080B10] ${
+                className={`relative w-full rounded-2xl overflow-hidden border border-white/10 bg-[#12111A] ${
                   isChatHidden
                     ? 'flex-1 min-h-[340px]'
                     : 'h-[48vh] min-h-[320px] sm:h-[56vh] lg:h-[62vh]'
@@ -791,7 +791,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                 return (
                   <div
                     key={tile.key}
-                    className={`relative rounded-xl overflow-hidden border bg-slate-900 ${
+                    className={`relative rounded-xl overflow-hidden border bg-[#12111A] ${
                       isScreenTile
                         ? isFullscreen || isChatHidden
                           ? 'sm:col-span-2 lg:col-span-3 aspect-video min-h-[340px] lg:min-h-[480px] max-h-[72vh]'
@@ -799,8 +799,8 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                         : 'aspect-video min-h-[180px] max-h-64'
                     } ${
                       tile.isSpeaking
-                        ? 'border-emerald-400 ring-2 ring-emerald-400/70'
-                        : 'border-slate-300 dark:border-white/10'
+                        ? 'border-[#38E8C6] ring-2 ring-[#38E8C6]/70'
+                        : 'border-white/10'
                     }`}
                   >
                     {tile.stream ? (
@@ -815,7 +815,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                         />
                       </ZoomableStreamCanvas>
                     ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#121722]">
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#1D1B2A]">
                         <Avatar src={tile.photoURL} name={tile.displayName} size="lg" />
                       </div>
                     )}
@@ -832,7 +832,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                           <HeadphoneOff className="h-3.5 w-3.5 text-red-400 shrink-0" />
                         )}
                         {!isLocal && localVol !== 100 && (
-                          <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-mono text-indigo-300 shrink-0">
+                          <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-mono text-[#B3A4FF] shrink-0">
                             {localVol}%
                           </span>
                         )}
@@ -864,7 +864,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                             }
                             title="نزع الشاشة"
                             aria-label={`نزع شاشة ${tile.displayName}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600/80 text-white hover:bg-emerald-500 cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#38E8C6] text-[#111018] hover:brightness-105 cursor-pointer"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </button>
@@ -875,7 +875,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                             onClick={() => enterFullscreenForTile(tile.key)}
                             title="ملء الشاشة"
                             aria-label="ملء الشاشة"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600/85 text-white hover:bg-violet-500 cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#7B61FF] text-white hover:bg-[#6A4FF0] cursor-pointer"
                           >
                             <Maximize2 className="h-3.5 w-3.5" />
                           </button>
@@ -926,24 +926,24 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
 
       {/* Linked Voice Channel Text Chat */}
       {showLinkedChat && (
-        <div className="border-t border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#141821] px-4 py-3 space-y-2.5">
+        <div className="border-t border-white/[0.06] bg-[#161420] px-4 py-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-              <MessageSquare className="h-3.5 w-3.5 text-indigo-500" />
+            <span className="text-xs font-bold text-white flex items-center gap-1.5">
+              <MessageSquare className="h-3.5 w-3.5 text-[#8B68FF]" />
               <span>دردشة القناة الصوتية: {channelName}</span>
             </span>
             <button
               type="button"
               onClick={() => setShowLinkedChat(false)}
-              className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+              className="text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
             >
               إخفاء
             </button>
           </div>
 
-          <div className="max-h-56 overflow-y-auto space-y-2.5 rounded-xl border border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#0D1119] p-3">
+          <div className="max-h-56 overflow-y-auto space-y-2.5 rounded-xl border border-white/[0.06] bg-[#12111A] p-3">
             {channelMessages.length === 0 ? (
-              <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-4">
+              <p className="text-center text-xs text-slate-400 py-4">
                 لا توجد رسائل في دردشة هذه القناة الصوتية بعد.
               </p>
             ) : (
@@ -952,16 +952,16 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                 return (
                   <div
                     key={msg.id}
-                    className="group flex items-start justify-between gap-2 rounded-lg p-1.5 hover:bg-slate-200/60 dark:hover:bg-white/[0.04]"
+                    className="group flex items-start justify-between gap-2 rounded-lg p-1.5 hover:bg-[#1D1B2A]"
                   >
                     <div className="flex items-start gap-2 min-w-0 flex-1">
                       <Avatar src={msg.senderPhotoURL} name={msg.senderName} size="sm" className="!h-7 !w-7" />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          <span className="text-xs font-bold text-white">
                             {msg.senderName}
                           </span>
-                          <span className="text-[10px] font-mono text-slate-500">
+                          <span className="text-[10px] font-mono text-slate-400">
                             {formatTime(msg.createdAt)}
                           </span>
                         </div>
@@ -970,7 +970,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                           <img
                             src={msg.memeUrl}
                             alt={msg.memeTitle || 'ميم'}
-                            className="max-w-[180px] max-h-36 rounded-lg object-contain border border-slate-200 dark:border-white/10"
+                            className="max-w-[180px] max-h-36 rounded-lg object-contain border border-white/10"
                           />
                         )}
                         <MessageAttachmentView
@@ -986,7 +986,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                         type="button"
                         onClick={() => onDeleteVoiceMessage(msg.id)}
                         aria-label="حذف الرسالة"
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -999,9 +999,9 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
           </div>
 
           {showMemes && (
-            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0D1119] p-2 max-h-36 overflow-y-auto">
+            <div className="rounded-xl border border-white/[0.08] bg-[#12111A] p-2 max-h-36 overflow-y-auto">
               {memes.length === 0 ? (
-                <p className="text-[11px] text-slate-500">لا توجد ميمز في مكتبتك.</p>
+                <p className="text-[11px] text-slate-400">لا توجد ميمز في مكتبتك.</p>
               ) : (
                 <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                   {memes.map((m) => (
@@ -1017,7 +1017,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                         });
                         setChatText('');
                       }}
-                      className="rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 hover:border-indigo-500 cursor-pointer"
+                      className="rounded-lg overflow-hidden border border-white/10 hover:border-[#7B61FF] cursor-pointer"
                     >
                       <img src={m.imageDataUrl} alt={m.title} className="w-full h-12 object-cover" />
                     </button>
@@ -1040,12 +1040,12 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
                 setSendingChat(false);
               }
             }}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0D1119] px-2.5 py-1.5"
+            className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#222030] px-2.5 py-1.5"
           >
             <label
               htmlFor={`voice-file-${channelId}`}
               title="إرفاق صورة أو ملف (≤ 5 ميجا)"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#29273A] hover:text-white cursor-pointer"
             >
               <Paperclip className="h-4 w-4" />
               <input
@@ -1076,7 +1076,7 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
               onClick={() => setShowMemes((m) => !m)}
               title="ميمز"
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg cursor-pointer ${
-                showMemes ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+                showMemes ? 'bg-[#7B61FF] text-white' : 'text-slate-400 hover:bg-[#29273A] hover:text-white'
               }`}
             >
               <Sparkles className="h-4 w-4" />
@@ -1096,13 +1096,13 @@ export const VoiceStage: React.FC<VoiceStageProps> = ({
               value={chatText}
               onChange={(e) => setChatText(e.target.value)}
               placeholder={`أرسل رسالة في ${channelName}...`}
-              className="flex-1 min-w-0 bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none py-1"
+              className="flex-1 min-w-0 bg-transparent text-xs text-white placeholder:text-slate-500 focus:outline-none py-1"
             />
             <button
               type="submit"
               disabled={sendingChat || !chatText.trim()}
               aria-label="إرسال"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-45 cursor-pointer"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white hover:brightness-110 disabled:opacity-45 cursor-pointer"
             >
               <SendHorizontal className="h-3.5 w-3.5 rotate-180" />
             </button>
@@ -1151,22 +1151,22 @@ const VoiceParticipantChip: React.FC<{
           : `اضغط أو انقر بزر الفأرة الأيمن للتحكم في ${participant.displayName} (${localVol}%)`
       }
       className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition-all ${
-        isLocal ? 'cursor-default' : 'cursor-pointer hover:border-indigo-400/50'
+        isLocal ? 'cursor-default' : 'cursor-pointer hover:border-[#7B61FF]/50'
       } ${
         speaking
-          ? 'ring-2 ring-emerald-400 bg-emerald-500/15 text-slate-900 dark:text-white font-semibold'
-          : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-300'
+          ? 'ring-2 ring-[#38E8C6] bg-[#38E8C6]/15 text-white font-semibold'
+          : 'border border-white/[0.08] bg-[#1D1B2A] text-slate-200'
       }`}
     >
       <Avatar
         src={participant.photoURL}
         name={participant.displayName}
         size="sm"
-        className={`!h-6 !w-6 !text-[10px] ${speaking ? 'ring-2 ring-emerald-400' : ''}`}
+        className={`!h-6 !w-6 !text-[10px] ${speaking ? 'ring-2 ring-[#38E8C6]' : ''}`}
       />
       <span className="max-w-[110px] truncate">{participant.displayName}</span>
       {!isLocal && localVol !== 100 && (
-        <span className="font-mono text-[10px] text-indigo-500 dark:text-indigo-300">
+        <span className="font-mono text-[10px] text-[#B3A4FF]">
           {localVol}%
         </span>
       )}

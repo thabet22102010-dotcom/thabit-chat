@@ -23,6 +23,7 @@
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "online": { "type": "boolean" },
         "activeServerId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "activeMinutes": { "type": "number" },
         "lastSeenAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "online", "lastSeenAt"]

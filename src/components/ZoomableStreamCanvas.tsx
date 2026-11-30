@@ -176,7 +176,7 @@ export const ZoomableStreamCanvas: React.FC<ZoomableStreamCanvasProps> = ({
       <div
         data-no-pan="true"
         onPointerDown={(e) => e.stopPropagation()}
-        className={`absolute ${posClass} z-20 flex items-center gap-1 rounded-xl border border-white/15 bg-black/70 backdrop-blur-md px-1.5 py-1 text-white shadow-lg`}
+        className={`absolute ${posClass} z-20 flex items-center gap-1 rounded-xl border border-white/10 bg-[#161420]/90 backdrop-blur-md px-1.5 py-1 text-white shadow-lg`}
       >
         <button
           type="button"
@@ -219,7 +219,7 @@ export const ZoomableStreamCanvas: React.FC<ZoomableStreamCanvasProps> = ({
             onClick={resetZoom}
             title="إرجاع الزوم إلى 100%"
             aria-label="إرجاع الزوم"
-            className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white cursor-pointer"
+            className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#7B61FF] hover:bg-[#6A4FF0] text-white cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" />
           </button>

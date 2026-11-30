@@ -157,10 +157,11 @@ service cloud.firestore {
 
     function isValidUserPresence(data) {
       return data.keys().hasAll(['uid', 'online', 'lastSeenAt']) &&
-        data.keys().hasOnly(['uid', 'online', 'activeServerId', 'lastSeenAt']) &&
+        data.keys().hasOnly(['uid', 'online', 'activeServerId', 'activeMinutes', 'lastSeenAt']) &&
         isValidId(data.uid) &&
         data.online is bool &&
         (!data.keys().hasAny(['activeServerId']) || (data.activeServerId is string && data.activeServerId.size() <= 128)) &&
+        (!data.keys().hasAny(['activeMinutes']) || (data.activeMinutes is number && data.activeMinutes >= 0 && data.activeMinutes <= 100000000)) &&
         data.lastSeenAt is timestamp;
     }
 
@@ -791,6 +792,7 @@ service cloud.firestore {
       allow update: if isVerifiedUser() && isValidId(userId) && isOwner(userId) &&
         isValidUserPresence(incoming()) &&
         incoming().uid == existing().uid &&
+        (!incoming().keys().hasAny(['activeMinutes']) || !existing().keys().hasAny(['activeMinutes']) || incoming().activeMinutes >= existing().activeMinutes) &&
         incoming().lastSeenAt == request.time;
       allow delete: if false;
     }

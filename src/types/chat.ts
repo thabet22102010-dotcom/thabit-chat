@@ -195,6 +195,51 @@ export interface UserPresence {
   online: boolean;
   lastSeenAt: Timestamp | null;
   activeServerId?: string;
+  activeMinutes?: number;
+}
+
+export interface AppActivityStats {
+  totalMinutes: number;
+  totalHours: number;
+  progressOutOf100: number;
+  ringPercent: number;
+  tierLevel: number;
+  rankTitle: string;
+}
+
+const RANK_TITLES = [
+  'عضو جديد',
+  'متفاعل',
+  'نجم المجتمع',
+  'مخضرم',
+  'أسطوري',
+] as const;
+
+export function computeAppActivityStats(activeMinutes = 0): AppActivityStats {
+  const safeMinutes = Math.max(0, Math.floor(Number.isFinite(activeMinutes) ? activeMinutes : 0));
+  const totalHours = Math.floor(safeMinutes / 60);
+  const completedCycles = Math.floor(totalHours / 100);
+  const remainderHours = totalHours % 100;
+  const hitHundred = totalHours > 0 && remainderHours === 0;
+  const progressOutOf100 = hitHundred ? 100 : remainderHours;
+  const tierLevel = completedCycles + 1;
+  const rankTitle = RANK_TITLES[Math.min(tierLevel - 1, RANK_TITLES.length - 1)];
+  const currentHourFraction = (safeMinutes % 60) / 60;
+  const ringPercent =
+    progressOutOf100 > 0
+      ? progressOutOf100
+      : safeMinutes > 0
+      ? Math.max(4, Math.round(currentHourFraction * 12))
+      : 0;
+
+  return {
+    totalMinutes: safeMinutes,
+    totalHours,
+    progressOutOf100,
+    ringPercent,
+    tierLevel,
+    rankTitle,
+  };
 }
 
 export interface ServerActivePresence {

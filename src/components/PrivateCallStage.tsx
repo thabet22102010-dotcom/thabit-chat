@@ -250,7 +250,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
       className={
         isFullscreen
           ? 'fixed inset-0 z-[95] w-screen h-screen flex flex-col bg-black p-0 m-0 overflow-hidden'
-          : 'border-b border-indigo-500/30 bg-slate-100 dark:bg-[#0D121D] shrink-0'
+          : 'border-b border-[#7B61FF]/30 bg-[#161420] shrink-0 text-slate-100'
       }
     >
       {isFullscreen && fullscreenTile ? (
@@ -268,14 +268,14 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                 className="!object-contain bg-black"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-[#080B10]">
+              <div className="w-full h-full flex items-center justify-center bg-[#12111A]">
                 <Avatar src={fullscreenTile.photoURL} name={fullscreenTile.displayName} size="lg" />
               </div>
             )}
           </ZoomableStreamCanvas>
 
           {/* Floating top-right Fullscreen controls */}
-          <div className="absolute top-3 right-3 z-30 flex items-center gap-1.5 flex-wrap rounded-2xl border border-white/15 bg-black/70 backdrop-blur-md px-2.5 py-1.5 text-white shadow-2xl">
+          <div className="absolute top-3 right-3 z-30 flex items-center gap-1.5 flex-wrap rounded-2xl border border-white/10 bg-[#161420]/90 backdrop-blur-md px-2.5 py-1.5 text-white shadow-2xl">
             <span className="text-xs font-bold truncate max-w-[32vw] px-1">
               {fullscreenTile.displayName}
             </span>
@@ -289,7 +289,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                     onClick={() => setSpotlightKey(vt.key)}
                     className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
                       vt.key === fullscreenTile.key
-                        ? 'bg-indigo-600 text-white'
+                        ? 'bg-[#7B61FF] text-white'
                         : 'bg-white/10 text-slate-200 hover:bg-white/20'
                     }`}
                   >
@@ -334,7 +334,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                   })
                 }
                 title="نزع الشاشة"
-                className="inline-flex items-center gap-1 rounded-xl bg-emerald-600/85 hover:bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-white cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl bg-[#38E8C6] hover:brightness-105 px-2.5 py-1.5 text-xs font-bold text-[#111018] cursor-pointer"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">نزع الشاشة</span>
@@ -344,7 +344,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
             <button
               type="button"
               onClick={toggleStageFullscreen}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#7B61FF] hover:bg-[#6A4FF0] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
             >
               <Minimize2 className="h-3.5 w-3.5" />
               <span>إنهاء ملء الشاشة</span>
@@ -354,11 +354,13 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
       ) : (
         <>
       {/* Top Bar */}
-      <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-indigo-500/[0.08] dark:bg-indigo-950/35">
+      <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-[#1B1928]">
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white ${
-              isMiniCommunity ? 'bg-violet-600' : 'bg-emerald-600'
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+              isMiniCommunity
+                ? 'bg-gradient-to-br from-[#4B79FF] to-[#7B61FF] text-white'
+                : 'bg-[#38E8C6] text-[#111018]'
             }`}
           >
             {isMiniCommunity ? <Users className="h-4 w-4" /> : <Phone className="h-4 w-4" />}
@@ -381,33 +383,33 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                     maxLength={VALIDATION_LIMITS.PRIVATE_CALL_TITLE_MAX_LEN}
                     value={titleDraft}
                     onChange={(e) => setTitleDraft(e.target.value)}
-                    className="rounded-lg border border-indigo-400 bg-white dark:bg-[#0B0E14] px-2 py-0.5 text-xs font-bold focus:outline-none"
+                    className="rounded-lg border border-[#7B61FF] bg-[#12111A] px-2 py-0.5 text-xs font-bold text-white focus:outline-none"
                     autoFocus
                   />
                   <button
                     type="submit"
-                    className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-600 text-white cursor-pointer"
+                    className="flex h-6 w-6 items-center justify-center rounded-md bg-[#38E8C6] text-[#111018] cursor-pointer"
                   >
                     <Check className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditingTitle(false)}
-                    className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-300 dark:bg-white/10 cursor-pointer"
+                    className="flex h-6 w-6 items-center justify-center rounded-md bg-[#222030] text-slate-300 cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </form>
               ) : (
                 <>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                  <span className="text-xs font-bold text-white truncate">
                     {isMiniCommunity ? call.title || 'مجتمع صغير' : 'مكالمة خاصة (1 ضد 1)'}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold ${
                       isMiniCommunity
-                        ? 'bg-violet-600 text-white'
-                        : 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                        ? 'bg-[#7B61FF] text-white'
+                        : 'bg-[#38E8C6]/15 text-[#38E8C6] border border-[#38E8C6]/30'
                     }`}
                   >
                     {isMiniCommunity ? (
@@ -427,7 +429,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                         setEditingTitle(true);
                       }}
                       title="تعديل اسم المجتمع الصغير"
-                      className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-500 hover:bg-white/10 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                      className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
                     >
                       <Pencil className="h-3 w-3" />
                     </button>
@@ -446,8 +448,8 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
             title={isMuted || isDeafened ? 'فتح المايكروفون' : 'كتم المايكروفون'}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               isMuted || isDeafened
-                ? 'bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                ? 'bg-red-500/15 text-red-300 border border-red-500/30'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             {isMuted || isDeafened ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -460,8 +462,8 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
             title={isDeafened ? 'فتح الصوت' : 'كتم الصوت (Deafen)'}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               isDeafened
-                ? 'bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                ? 'bg-red-500/15 text-red-300 border border-red-500/30'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             {isDeafened ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -474,8 +476,8 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
             title={isCameraOn ? 'إغلاق الكاميرا' : 'فتح الكاميرا'}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               isCameraOn
-                ? 'bg-indigo-600 text-white hover:bg-indigo-500'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             {isCameraOn ? <Video className="h-3.5 w-3.5" /> : <VideoOff className="h-3.5 w-3.5" />}
@@ -487,7 +489,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
               type="button"
               onClick={onSwitchCamera}
               title="تبديل الكاميرا الأمامية / الخلفية"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/25 transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#7B61FF]/40 bg-[#7B61FF]/15 px-3 py-1.5 text-xs font-semibold text-[#B3A4FF] hover:bg-[#7B61FF]/25 transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
             >
               <SwitchCamera className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">تبديل الكاميرا</span>
@@ -500,8 +502,8 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
             title={isScreenSharing ? 'إيقاف بث الشاشة' : 'بث شاشة الهاتف أو الكمبيوتر'}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               isScreenSharing
-                ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                ? 'bg-[#38E8C6] text-[#111018] font-bold hover:brightness-105'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             {isScreenSharing ? <Monitor className="h-3.5 w-3.5" /> : <MonitorOff className="h-3.5 w-3.5" />}
@@ -516,7 +518,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                 ? 'إضافة شخص إلى المجتمع الصغير'
                 : 'إضافة شخص وتحويل المكالمة إلى مجتمع صغير'
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3 py-1.5 text-xs font-bold text-white hover:brightness-110 transition-all whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
           >
             <UserPlus className="h-3.5 w-3.5" />
             <span>{isMiniCommunity ? 'إضافة شخص' : 'إضافة للمكالمة'}</span>
@@ -529,7 +531,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
             className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
               showSoundboard
                 ? 'bg-amber-600 text-white'
-                : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             <Music className="h-3.5 w-3.5" />
@@ -542,8 +544,8 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
               title={isFullscreen ? 'إنهاء ملء الشاشة' : 'عرض البث بملء الشاشة'}
               className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer ${
                 isFullscreen
-                  ? 'bg-violet-600 text-white'
-                  : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                  ? 'bg-[#7B61FF] text-white'
+                  : 'border border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
               }`}
             >
               {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
@@ -564,7 +566,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                 })
               }
               title="نزع الشاشة إلى نافذة مستقلة"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#38E8C6]/35 bg-[#38E8C6]/15 px-2.5 py-1.5 text-xs font-semibold text-[#38E8C6] hover:bg-[#38E8C6]/25 whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">نزع الشاشة</span>
@@ -586,7 +588,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
               type="button"
               onClick={onEndForAll}
               title="إنهاء المكالمة للجميع"
-              className="inline-flex items-center gap-1 rounded-xl border border-red-500/40 bg-red-500/15 px-2.5 py-1.5 text-xs font-bold text-red-600 dark:text-red-300 hover:bg-red-500/25 whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-xl border border-red-500/40 bg-red-500/15 px-2.5 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/25 whitespace-nowrap shrink-0 min-h-[36px] cursor-pointer"
             >
               <span>إنهاء للكل</span>
             </button>
@@ -596,7 +598,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
             type="button"
             onClick={() => setExpanded((e) => !e)}
             aria-label={expanded ? 'طي نافذة المكالمة' : 'توسيع نافذة المكالمة'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-[#222030] text-slate-300 hover:bg-[#29273A] hover:text-white cursor-pointer"
           >
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
@@ -605,9 +607,9 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
 
       {/* Soundboard bar */}
       {showSoundboard && (
-        <div className="px-4 pb-3 border-t border-slate-200 dark:border-white/[0.06] pt-2.5">
+        <div className="px-4 pb-3 border-t border-white/[0.06] pt-2.5">
           {soundClips.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-400">
               لا توجد مقاطع صوتية في مكتبتك الشخصية بعد. أضفها من الإعدادات.
             </p>
           ) : (
@@ -617,11 +619,11 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                   key={clip.id}
                   type="button"
                   onClick={() => onPlaySound(clip)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#38E8C6]/30 bg-[#38E8C6]/15 px-3 py-1.5 text-xs font-semibold text-[#38E8C6] hover:bg-[#38E8C6]/25 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Volume2 className="h-3.5 w-3.5 shrink-0" />
                   <span>{clip.title}</span>
-                  <span className="text-[10px] font-mono opacity-75">{clip.durationSec.toFixed(1)}s</span>
+                  <span className="text-[10px] font-mono opacity-80">{clip.durationSec.toFixed(1)}s</span>
                 </button>
               ))}
             </div>
@@ -638,7 +640,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
         >
           {activeSpotlight ? (
             <div
-              className={`relative w-full rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-[#080B10] ${
+              className={`relative w-full rounded-2xl overflow-hidden border border-white/10 bg-[#12111A] ${
                 isFullscreen ? 'flex-1 min-h-[340px]' : 'h-[44vh] min-h-[300px] lg:h-[56vh]'
               }`}
             >
@@ -708,14 +710,14 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                 return (
                   <div
                     key={tile.key}
-                    className={`relative rounded-xl overflow-hidden border bg-slate-900 ${
+                    className={`relative rounded-xl overflow-hidden border bg-[#12111A] ${
                       isScreenTile
                         ? 'sm:col-span-2 lg:col-span-3 aspect-video min-h-[280px] lg:min-h-[420px] max-h-[60vh]'
                         : 'aspect-video min-h-[180px] max-h-60'
                     } ${
                       tile.isSpeaking
-                        ? 'border-emerald-400 ring-2 ring-emerald-400/70'
-                        : 'border-slate-300 dark:border-white/10'
+                        ? 'border-[#38E8C6] ring-2 ring-[#38E8C6]/70'
+                        : 'border-white/10'
                     }`}
                   >
                     {tile.stream ? (
@@ -730,7 +732,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                         />
                       </ZoomableStreamCanvas>
                     ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#121722]">
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#1D1B2A]">
                         <Avatar src={tile.photoURL} name={tile.displayName} size="lg" />
                       </div>
                     )}
@@ -746,7 +748,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                           <HeadphoneOff className="h-3.5 w-3.5 text-red-400 shrink-0" />
                         )}
                         {!isLocal && localVol !== 100 && (
-                          <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-mono text-indigo-300 shrink-0">
+                          <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-mono text-[#B3A4FF] shrink-0">
                             {localVol}%
                           </span>
                         )}
@@ -778,7 +780,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                             }
                             title="نزع الشاشة"
                             aria-label={`نزع شاشة ${tile.displayName}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600/80 text-white hover:bg-emerald-500 cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#38E8C6] text-[#111018] hover:brightness-105 cursor-pointer"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </button>
@@ -789,7 +791,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                             onClick={() => enterFullscreenForTile(tile.key)}
                             title="ملء الشاشة"
                             aria-label="ملء الشاشة"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600/85 text-white hover:bg-violet-500 cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#7B61FF] text-white hover:bg-[#6A4FF0] cursor-pointer"
                           >
                             <Maximize2 className="h-3.5 w-3.5" />
                           </button>
@@ -832,22 +834,22 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                       onOpenUserContextMenu({ clientX: e.clientX, clientY: e.clientY }, p);
                     }}
                     className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs transition-all ${
-                      isLocal ? 'cursor-default' : 'cursor-pointer hover:border-indigo-400/50'
+                      isLocal ? 'cursor-default' : 'cursor-pointer hover:border-[#7B61FF]/50'
                     } ${
                       speaking
-                        ? 'ring-2 ring-emerald-400 bg-emerald-500/15 text-slate-900 dark:text-white font-semibold'
-                        : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-300'
+                        ? 'ring-2 ring-[#38E8C6] bg-[#38E8C6]/15 text-white font-semibold'
+                        : 'border border-white/[0.08] bg-[#1D1B2A] text-slate-200'
                     }`}
                   >
                     <Avatar
                       src={p.photoURL}
                       name={p.displayName}
                       size="sm"
-                      className={`!h-6 !w-6 !text-[10px] ${speaking ? 'ring-2 ring-emerald-400' : ''}`}
+                      className={`!h-6 !w-6 !text-[10px] ${speaking ? 'ring-2 ring-[#38E8C6]' : ''}`}
                     />
                     <span className="max-w-[120px] truncate">{p.displayName}</span>
                     {!isLocal && localVol !== 100 && (
-                      <span className="font-mono text-[10px] text-indigo-500 dark:text-indigo-300">
+                      <span className="font-mono text-[10px] text-[#B3A4FF]">
                         {localVol}%
                       </span>
                     )}
@@ -862,7 +864,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                 return (
                   <div
                     key={uid}
-                    className="flex items-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-white/60 dark:bg-[#161B26]/70 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400"
+                    className="flex items-center gap-2 rounded-xl border border-dashed border-white/15 bg-[#1D1B2A]/70 px-3 py-1.5 text-xs text-slate-400"
                   >
                     <Avatar
                       src={prof?.photoURL || ''}
@@ -871,7 +873,7 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                       className="!h-6 !w-6 !text-[10px] opacity-70"
                     />
                     <span className="max-w-[110px] truncate">{prof?.displayName || 'شخص مدعو'}</span>
-                    <span className="text-[10px] text-amber-500 font-semibold">بانتظار الرد...</span>
+                    <span className="text-[10px] text-amber-400 font-semibold">بانتظار الرد...</span>
                   </div>
                 );
               })}
@@ -880,11 +882,11 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
 
           {/* Quick Local Volume Slider for selected call peer */}
           {volumeTarget && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-500/30 bg-white dark:bg-[#161B26] px-3.5 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-bold">
-                <Sliders className="h-3.5 w-3.5 text-indigo-500" />
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#7B61FF]/35 bg-[#1B1928] px-3.5 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-white">
+                <Sliders className="h-3.5 w-3.5 text-[#8B68FF]" />
                 <span>مستوى صوت {volumeTarget.displayName}:</span>
-                <span className="font-mono text-indigo-600 dark:text-indigo-400">
+                <span className="font-mono text-[#B3A4FF]">
                   {peerVolumes[volumeTarget.uid] ?? 100}%
                 </span>
               </div>
@@ -896,12 +898,12 @@ export const PrivateCallStage: React.FC<PrivateCallStageProps> = ({
                   step={5}
                   value={peerVolumes[volumeTarget.uid] ?? 100}
                   onChange={(e) => onChangePeerVolume(volumeTarget.uid, Number(e.target.value))}
-                  className="flex-1 accent-indigo-600 cursor-pointer"
+                  className="flex-1 accent-[#7B61FF] cursor-pointer"
                 />
                 <button
                   type="button"
                   onClick={() => setVolumeTargetUid(null)}
-                  className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                  className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-300 hover:bg-white/10 cursor-pointer"
                 >
                   تم
                 </button>
@@ -930,24 +932,24 @@ export const IncomingCallModal: React.FC<{
 
   return (
     <div
-      className="fixed bottom-4 left-4 z-50 w-[min(92vw,360px)] rounded-2xl border border-emerald-500/40 bg-white dark:bg-[#141923] text-slate-900 dark:text-slate-100 p-4 shadow-2xl"
+      className="fixed bottom-4 left-4 z-50 w-[min(92vw,360px)] rounded-2xl border border-[#38E8C6]/40 bg-[#1B1928] text-slate-100 p-4 shadow-2xl"
       role="dialog"
       aria-label="مكالمة واردة"
     >
       <div className="flex items-center gap-3 mb-3.5">
         <div className="relative">
           <Avatar src={callerProfile?.photoURL || ''} name={callerName} size="md" />
-          <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white dark:ring-[#141923]">
+          <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#38E8C6] text-[#111018] ring-2 ring-[#1B1928]">
             <PhoneIncoming className="h-3 w-3" />
           </span>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+          <p className="text-[11px] font-bold text-[#38E8C6]">
             {isMini ? 'دعوة إلى مجتمع صغير' : 'مكالمة خاصة واردة (1 ضد 1)'}
           </p>
-          <p className="text-sm font-bold truncate">{callerName}</p>
+          <p className="text-sm font-bold text-white truncate">{callerName}</p>
           {isMini && (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] text-slate-400 truncate">
               {call.title || 'مجتمع صغير'} · {call.invitedUids.length} مشاركين
             </p>
           )}
@@ -959,7 +961,7 @@ export const IncomingCallModal: React.FC<{
           type="button"
           disabled={joining || declining}
           onClick={onAccept}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#38E8C6] px-3 py-2 text-xs font-bold text-[#111018] hover:brightness-105 disabled:opacity-50 cursor-pointer"
         >
           <Phone className="h-3.5 w-3.5" />
           <span>{joining ? 'جارٍ الاتصال...' : 'رد وانضمام'}</span>
@@ -976,7 +978,7 @@ export const IncomingCallModal: React.FC<{
               setDeclining(false);
             }
           }}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/15 px-3 py-2 text-xs font-bold text-red-400 hover:bg-red-500/25 disabled:opacity-50 cursor-pointer"
         >
           <PhoneOff className="h-3.5 w-3.5" />
           <span>{declining ? 'جارٍ الإلغاء...' : 'إلغاء / رفض'}</span>
@@ -1007,15 +1009,15 @@ export const AddCallParticipantModal: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md max-h-[88vh] flex flex-col rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141923] text-slate-900 dark:text-slate-100 p-6 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-md max-h-[88vh] flex flex-col rounded-2xl border border-white/[0.08] bg-[#1B1928] text-slate-100 p-6 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between gap-4 mb-4 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <Users className="h-5 w-5 text-violet-500 shrink-0" />
-            <h2 className="font-display text-lg font-bold truncate">
+            <Users className="h-5 w-5 text-[#8B68FF] shrink-0" />
+            <h2 className="font-display text-lg font-bold text-white truncate">
               {isCurrentlyOneOnOne ? 'إضافة شخص وتحويل لمجتمع صغير' : 'إضافة مشارك للمجتمع الصغير'}
             </h2>
           </div>
@@ -1023,7 +1025,7 @@ export const AddCallParticipantModal: React.FC<{
             type="button"
             onClick={onClose}
             aria-label="إغلاق النافذة"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#222030] text-slate-400 hover:bg-[#29273A] hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1031,7 +1033,7 @@ export const AddCallParticipantModal: React.FC<{
 
         <div className="overflow-y-auto flex-1 space-y-5 pr-0.5">
           {isCurrentlyOneOnOne && (
-            <div className="rounded-xl border border-violet-500/30 bg-violet-500/10 px-3.5 py-2.5 text-xs text-violet-700 dark:text-violet-300 leading-relaxed">
+            <div className="rounded-xl border border-[#7B61FF]/35 bg-[#7B61FF]/15 px-3.5 py-2.5 text-xs text-[#B3A4FF] leading-relaxed">
               عند إضافة شخص ثالث أو أكثر، تتحول هذه المكالمة تلقائيًا إلى <strong>&quot;مجتمع صغير&quot;</strong> يجمعكم في مساحة اتصال جماعية واحدة خارج السيرفرات (حتى 8 أشخاص).
             </div>
           )}
@@ -1054,7 +1056,7 @@ export const AddCallParticipantModal: React.FC<{
             }}
             className="space-y-2"
           >
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+            <label className="block text-xs font-semibold text-slate-300">
               إضافة عبر الآي دي الرقمي (10 أرقام) أو رابط الملف الشخصي
             </label>
             <div className="flex items-center gap-2">
@@ -1064,12 +1066,12 @@ export const AddCallParticipantModal: React.FC<{
                 value={idInput}
                 onChange={(e) => setIdInput(e.target.value)}
                 placeholder="1234567890..."
-                className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#12111A] px-3 py-2.5 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF]"
               />
               <button
                 type="submit"
                 disabled={submittingInput || !idInput.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3.5 py-2.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-45 cursor-pointer"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 <span>{submittingInput ? 'جارٍ الإضافة...' : 'دعوة'}</span>
@@ -1078,11 +1080,11 @@ export const AddCallParticipantModal: React.FC<{
           </form>
 
           <div className="space-y-2">
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-bold text-slate-400">
               أو اختر من قائمة الأصدقاء ({availableFriends.length})
             </p>
             {availableFriends.length === 0 ? (
-              <p className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+              <p className="rounded-xl border border-white/[0.06] bg-[#12111A] p-4 text-center text-xs text-slate-400">
                 جميع أصدقائك موجودون بالفعل في هذه المكالمة أو لم تضف أصدقاء بعد. استخدم الآي دي بالأعلى لإضافة أي شخص.
               </p>
             ) : (
@@ -1090,11 +1092,11 @@ export const AddCallParticipantModal: React.FC<{
                 {availableFriends.map((friend) => (
                   <div
                     key={friend.uid}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#161420] px-3 py-2"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Avatar src={friend.photoURL} name={friend.displayName} size="sm" />
-                      <span className="text-xs font-bold truncate">{friend.displayName}</span>
+                      <span className="text-xs font-bold text-white truncate">{friend.displayName}</span>
                     </div>
                     <button
                       type="button"
@@ -1111,7 +1113,7 @@ export const AddCallParticipantModal: React.FC<{
                           setBusyUid(null);
                         }
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-violet-500 disabled:opacity-45 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3 py-1.5 text-[11px] font-bold text-white hover:brightness-110 disabled:opacity-45 cursor-pointer"
                     >
                       <UserPlus className="h-3 w-3" />
                       <span>{busyUid === friend.uid ? 'جارٍ...' : 'إضافة'}</span>
@@ -1123,7 +1125,7 @@ export const AddCallParticipantModal: React.FC<{
           </div>
 
           {error && (
-            <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-500">
+            <p className="rounded-xl border border-red-500/30 bg-red-500/15 px-3 py-2 text-xs font-semibold text-red-300">
               {error}
             </p>
           )}

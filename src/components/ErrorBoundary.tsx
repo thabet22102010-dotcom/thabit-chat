@@ -49,20 +49,20 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div
           dir="rtl"
-          className="min-h-screen flex items-center justify-center p-6 bg-slate-50 dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100"
+          className="min-h-screen flex items-center justify-center p-6 bg-[#12111A] text-slate-100"
         >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12161F] p-8 text-center">
-            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/10 text-red-500">
+          <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#1B1928] p-8 text-center shadow-2xl">
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/15 text-red-400 border border-red-500/25">
               <AlertTriangle className="h-7 w-7" />
             </div>
-            <h2 className="text-xl font-bold mb-2">تعذّر إكمال العملية</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            <h2 className="font-display text-xl font-bold text-white mb-2">تعذّر إكمال العملية</h2>
+            <p className="text-sm text-slate-400 leading-relaxed mb-6">
               {this.state.errorMessage}
             </p>
             <button
               type="button"
               onClick={this.handleReset}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-[#6A55FF]/20 hover:brightness-110 transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" />
               <span>إعادة تحميل التطبيق</span>

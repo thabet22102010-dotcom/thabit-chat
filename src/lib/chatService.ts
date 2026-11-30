@@ -2990,14 +2990,19 @@ export async function setUserPresence(params: {
   uid: string;
   online: boolean;
   activeServerId?: string;
+  addMinutes?: number;
 }): Promise<void> {
   try {
-    await setDoc(doc(db, 'presence', params.uid), {
+    const payload: Record<string, unknown> = {
       uid: params.uid,
       online: params.online,
-      ...(params.activeServerId ? { activeServerId: params.activeServerId } : {}),
+      activeServerId: params.activeServerId || '',
       lastSeenAt: serverTimestamp(),
-    });
+    };
+    if (params.addMinutes && params.addMinutes > 0) {
+      payload.activeMinutes = increment(Math.floor(params.addMinutes));
+    }
+    await setDoc(doc(db, 'presence', params.uid), payload, { merge: true });
   } catch {
     // Non-blocking heartbeat
   }

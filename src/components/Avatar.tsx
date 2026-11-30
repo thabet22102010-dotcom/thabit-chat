@@ -14,12 +14,12 @@ const SIZE_CLASSES = {
 };
 
 const BG_PALETTE = [
-  'bg-indigo-600',
-  'bg-sky-600',
-  'bg-emerald-600',
-  'bg-amber-600',
-  'bg-rose-600',
-  'bg-teal-600',
+  'bg-[#7B61FF]',
+  'bg-[#4B79FF]',
+  'bg-[#1FBFA0]',
+  'bg-[#9333EA]',
+  'bg-[#EC4899]',
+  'bg-[#0EA5E9]',
 ];
 
 function pickColor(name: string): string {
@@ -56,7 +56,7 @@ export const Avatar: React.FC<AvatarProps> = ({
       alt={name}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`${SIZE_CLASSES[size]} shrink-0 rounded-full object-cover bg-slate-200 dark:bg-slate-800 ${className}`}
+      className={`${SIZE_CLASSES[size]} shrink-0 rounded-full object-cover bg-[#222030] ${className}`}
     />
   );
 };

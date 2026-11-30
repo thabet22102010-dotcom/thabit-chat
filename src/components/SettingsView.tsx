@@ -385,9 +385,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#141821] text-slate-900 dark:text-slate-100">
+    <div className="flex-1 flex flex-col min-h-0 bg-[#12111A] text-slate-100">
       {/* Settings Sub-Navigation Tabs */}
-      <div className="px-4 sm:px-6 py-3 border-b border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#10141D] flex flex-wrap items-center gap-2 shrink-0">
+      <div className="px-4 sm:px-6 py-3 border-b border-white/[0.06] bg-[#161420] flex flex-wrap items-center gap-2 shrink-0">
         {[
           { id: 'account' as const, label: 'الحساب والهوية', icon: UserCheck },
           { id: 'appearance' as const, label: 'الخلفية والمظهر', icon: Palette },
@@ -414,10 +414,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] ${
+              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] ${
                 active
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                  ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-[0_6px_18px_rgba(94,92,230,0.3)]'
+                  : 'border border-white/[0.06] bg-[#222030] text-slate-300 hover:bg-[#29273A] hover:text-white'
               }`}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -433,7 +433,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'account' && (
             <>
               {/* Profile & Avatar Card */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-5">
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-4 min-w-0">
                     <div className="relative">
@@ -441,7 +441,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <label
                         htmlFor="account-avatar-upload"
                         title="تغيير صورة الملف الشخصي"
-                        className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-white ring-2 ring-slate-50 dark:ring-[#0F131C] hover:bg-indigo-500 cursor-pointer"
+                        className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white ring-2 ring-[#1B1928] hover:brightness-110 cursor-pointer"
                       >
                         <Camera className="h-3.5 w-3.5" />
                         <input
@@ -454,10 +454,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </label>
                     </div>
                     <div className="min-w-0">
-                      <h2 className="font-display text-lg font-bold truncate">
+                      <h2 className="font-display text-lg font-bold text-white truncate">
                         {displayName || 'مستخدم'}
                       </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                      <p className="text-xs text-slate-400 truncate" dir="ltr">
                         {user.email || user.uid}
                       </p>
                     </div>
@@ -467,7 +467,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <button
                       type="button"
                       onClick={onSwitchAccount}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[38px]"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3.5 py-2 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(94,92,230,0.3)] hover:brightness-110 transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[38px]"
                     >
                       <ArrowLeftRight className="h-3.5 w-3.5" />
                       <span>التبديل بين الحسابات</span>
@@ -475,7 +475,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <button
                       type="button"
                       onClick={onSignOut}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[38px]"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[38px]"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>تسجيل الخروج</span>
@@ -483,9 +483,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
 
-                <form onSubmit={handleSaveAccount} className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-white/[0.06]">
+                <form onSubmit={handleSaveAccount} className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-white/[0.06]">
                   <div>
-                    <label htmlFor="settings-display-name" className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                    <label htmlFor="settings-display-name" className="block text-xs font-semibold text-slate-400 mb-1.5">
                       اسم العرض في الحساب
                     </label>
                     <input
@@ -495,7 +495,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="اكتب اسمك..."
-                      className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-xl border border-white/10 bg-[#12111A] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
                     />
                   </div>
 
@@ -503,7 +503,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <button
                       type="submit"
                       disabled={savingAccount || !displayName.trim()}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[42px]"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#38E8C6] px-4 py-2.5 text-xs font-bold text-[#111018] hover:brightness-105 disabled:opacity-50 transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[42px]"
                     >
                       <Save className="h-4 w-4" />
                       <span>{savingAccount ? 'جارٍ الحفظ...' : 'حفظ بيانات الحساب'}</span>
@@ -512,7 +512,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setPhotoURL(user.photoURL || '')}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] px-3 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer min-h-[42px]"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#222030] px-3 py-2.5 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer min-h-[42px]"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>استعادة صورة Google</span>
@@ -523,21 +523,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </section>
 
               {/* Dual Identity Card: 10-Digit Numeric ID + Profile Link */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-5">
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-5">
                 <div>
-                  <h3 className="font-display text-base font-bold">
+                  <h3 className="font-display text-base font-bold text-white">
                     نظام المعرّفات ورابط الملف الشخصي
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5">
                     تمتلك عنصرين منفصلين: آي دي رقمي مكوّن من 10 أرقام فقط للتعريف، ورابط ملف شخصي منفصل للمشاركة.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {/* 1. 10-Digit Numeric ID (Custom Change Once Every 30 Days) */}
-                  <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4 space-y-3">
+                  <div className="rounded-xl border border-white/[0.06] bg-[#161420] p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B3A4FF]">
                         <Hash className="h-3.5 w-3.5" />
                         <span>1. آي دي الملف الشخصي (10 أرقام فقط)</span>
                       </span>
@@ -545,7 +545,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <button
                           type="button"
                           onClick={onOpenChangeNumericId}
-                          className="inline-flex items-center gap-1 rounded-lg bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#7B61FF]/15 px-2.5 py-1 text-[11px] font-semibold text-[#B3A4FF] hover:bg-[#7B61FF]/25 cursor-pointer"
                         >
                           <Pencil className="h-3 w-3" />
                           <span>تغيير المعرّف</span>
@@ -559,7 +559,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             onNotify('تم نسخ الآي دي الرقمي (10 أرقام)');
                             setTimeout(() => setCopiedNumericId(false), 2000);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#222030] px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
                         >
                           {copiedNumericId ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                           <span>{copiedNumericId ? 'تم النسخ' : 'نسخ الرقم'}</span>
@@ -567,48 +567,48 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#12111A] px-3.5 py-2.5">
                       <code
                         dir="ltr"
-                        className="text-sm font-mono font-bold tracking-widest text-slate-900 dark:text-white select-all"
+                        className="text-sm font-mono font-bold tracking-widest text-white select-all"
                       >
                         {numericId || '—'}
                       </code>
                       {nextIdChangeDate ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300 shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300 shrink-0">
                           <Clock className="h-3 w-3" />
                           <span>كل 30 يومًا</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[#38E8C6]/15 px-2 py-0.5 text-[10px] font-bold text-[#38E8C6] shrink-0">
                           <Check className="h-3 w-3" />
                           <span>متاح للتغيير</span>
                         </span>
                       )}
                     </div>
                     {nextIdChangeDate ? (
-                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-400">
                         <Clock className="h-3.5 w-3.5 shrink-0" />
                         <span>موعد التغيير القادم: {formatArabicDateTime(nextIdChangeDate)}</span>
                       </p>
                     ) : (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-slate-400">
                         آي دي مكوّن من 10 أرقام فقط — يمكنك اختياره وتغييره مرة واحدة كل 30 يومًا.
                       </p>
                     )}
                   </div>
 
                   {/* 2. Separate Profile Link */}
-                  <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4 space-y-3">
+                  <div className="rounded-xl border border-white/[0.06] bg-[#161420] p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#38E8C6]">
                         <Link2 className="h-3.5 w-3.5" />
                         <span>2. رابط الملف الشخصي (للمشاركة)</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => onOpenProfilePreview(numericId || user.uid)}
-                        className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-[#B3A4FF] hover:underline cursor-pointer"
                       >
                         معاينة البطاقة
                       </button>
@@ -621,7 +621,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         dir="ltr"
                         value={profileLink}
                         onClick={(e) => (e.target as HTMLInputElement).select()}
-                        className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2 text-xs font-mono text-slate-700 dark:text-slate-300 focus:outline-none"
+                        className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-xs font-mono text-slate-300 focus:outline-none"
                       />
                       <button
                         type="button"
@@ -631,13 +631,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           onNotify('تم نسخ رابط الملف الشخصي');
                           setTimeout(() => setCopiedProfileLink(false), 2000);
                         }}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-xl bg-[#38E8C6] px-3.5 py-2 text-xs font-bold text-[#111018] hover:brightness-105 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {copiedProfileLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                         <span>{copiedProfileLink ? 'تم النسخ' : 'نسخ الرابط'}</span>
                       </button>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-slate-400">
                       يفتح هذا الرابط بطاقة ملفك الشخصي مباشرة لإضافتك أو مراسلتك.
                     </p>
                   </div>
@@ -646,13 +646,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               {/* Saved Recent Accounts */}
               {recentAccounts.length > 0 && (
-                <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-3">
+                <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display text-sm font-bold">الحسابات المستخدمة على هذا الجهاز</h3>
+                    <h3 className="font-display text-sm font-bold text-white">الحسابات المستخدمة على هذا الجهاز</h3>
                     <button
                       type="button"
                       onClick={onSwitchAccount}
-                      className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[#B3A4FF] hover:underline cursor-pointer"
                     >
                       + التبديل لحساب آخر
                     </button>
@@ -665,28 +665,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           key={acc.uid}
                           className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
                             isCurrent
-                              ? 'border-indigo-500/40 bg-indigo-500/10'
-                              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26]'
+                              ? 'border-[#7B61FF]/40 bg-[#7B61FF]/15'
+                              : 'border-white/[0.06] bg-[#161420]'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Avatar src={acc.photoURL} name={acc.displayName} size="sm" />
                             <div className="min-w-0">
-                              <p className="text-xs font-bold truncate">{acc.displayName}</p>
-                              <p className="text-[11px] font-mono text-slate-500 truncate" dir="ltr">
+                              <p className="text-xs font-bold text-white truncate">{acc.displayName}</p>
+                              <p className="text-[11px] font-mono text-slate-400 truncate" dir="ltr">
                                 {acc.numericId ? `ID: ${acc.numericId}` : acc.email || acc.uid}
                               </p>
                             </div>
                           </div>
                           {isCurrent ? (
-                            <span className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[10px] font-bold text-white shrink-0">
+                            <span className="rounded-lg bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-2.5 py-1 text-[10px] font-bold text-white shrink-0">
                               النشط حاليًا
                             </span>
                           ) : (
                             <button
                               type="button"
                               onClick={onSwitchAccount}
-                              className="rounded-lg border border-slate-200 dark:border-white/10 px-2.5 py-1 text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-white/10 shrink-0 cursor-pointer"
+                              className="rounded-lg border border-white/10 bg-[#222030] px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-[#29273A] shrink-0 cursor-pointer"
                             >
                               تبديل
                             </button>
@@ -703,36 +703,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'appearance' && (
             <form onSubmit={handleSaveAppearance} className="space-y-6">
               {/* Fixed Official App Name & Logo (Immutable) */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-display text-base font-bold">الاسم والشعار الرسمي للتطبيق</h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <h2 className="font-display text-base font-bold text-white">الاسم والشعار الرسمي للتطبيق</h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
                       الاسم والشعار الرسمي ثابتان وحصريان للتطبيق ولا يمكن تغييرهما.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={onToggleTheme}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3.5 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#222030] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    {isDark ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5 text-indigo-500" />}
-                    <span>{isDark ? 'الوضع الفاتح' : 'الوضع المظلم'}</span>
+                    {isDark ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5 text-[#B3A4FF]" />}
+                    <span>{isDark ? 'الوضع الداكن الموحد' : 'تبديل الوضع'}</span>
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-4 py-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#161420] px-4 py-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src="/app-icon.png?v=2"
-                      alt={`شعار ${FIXED_APP_NAME}`}
-                      className="h-10 w-10 rounded-xl object-cover shrink-0 shadow-sm"
-                    />
-                    <span className="font-display text-sm font-bold text-slate-900 dark:text-white truncate">
+                    <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#6B7BFF] to-[#A855F7] p-[2px] shadow-[0_6px_16px_rgba(123,97,255,0.3)] shrink-0">
+                      <img
+                        src="/app-icon.png?v=2"
+                        alt={`شعار ${FIXED_APP_NAME}`}
+                        className="h-full w-full rounded-[10px] object-cover"
+                      />
+                    </div>
+                    <span className="font-display text-sm font-bold text-white truncate">
                       {FIXED_APP_NAME}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2.5 py-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-300 shrink-0">
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-[#7B61FF]/20 border border-[#7B61FF]/35 px-2.5 py-1 text-[11px] font-bold text-[#B3A4FF] shrink-0">
                     <Lock className="h-3.5 w-3.5" />
                     <span>هوية ثابتة حصرية</span>
                   </span>
@@ -740,10 +742,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </section>
 
               {/* Background Customization */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-5">
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-5">
                 <div>
-                  <h2 className="font-display text-base font-bold">تغيير وتعديل خلفية التطبيق</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <h2 className="font-display text-base font-bold text-white">تغيير وتعديل خلفية التطبيق</h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
                     اختر لونًا متدرجًا جاهزًا أو ارفع صورة خلفية مخصصة تُحفظ في حسابك بشكل دائم.
                   </p>
                 </div>
@@ -758,8 +760,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         onClick={() => setDraftPreset(preset.id)}
                         className={`rounded-xl border p-3 text-right transition-all cursor-pointer ${
                           selected
-                            ? 'border-indigo-500 ring-2 ring-indigo-500/40 bg-indigo-500/10'
-                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] hover:border-indigo-400/50'
+                            ? 'border-[#7B61FF] ring-2 ring-[#7B61FF]/40 bg-[#7B61FF]/15'
+                            : 'border-white/[0.08] bg-[#161420] hover:border-[#7B61FF]/50'
                         }`}
                       >
                         <div
@@ -775,8 +777,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           )}
                         </div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold">{preset.label}</span>
-                          {selected && <Check className="h-3.5 w-3.5 text-indigo-500" />}
+                          <span className="text-xs font-bold text-white">{preset.label}</span>
+                          {selected && <Check className="h-3.5 w-3.5 text-[#38E8C6]" />}
                         </div>
                       </button>
                     );
@@ -784,18 +786,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 {/* Custom image upload */}
-                <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4 space-y-3">
+                <div className="rounded-xl border border-white/[0.06] bg-[#161420] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-xs font-bold">صورة خلفية مخصصة</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-xs font-bold text-white">صورة خلفية مخصصة</p>
+                      <p className="text-[11px] text-slate-400">
                         يتم ضغط الصورة تلقائيًا وحفظها في السحابة لتعمل على أي جهاز.
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
                       <label
                         htmlFor="app-bg-upload"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 cursor-pointer"
                       >
                         <Upload className="h-3.5 w-3.5" />
                         <span>رفع صورة خلفية</span>
@@ -814,7 +816,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             setDraftBgImage('');
                             setDraftPreset('default');
                           }}
-                          className="inline-flex items-center gap-1 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-500 hover:bg-red-500/20 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>إزالة</span>
@@ -825,14 +827,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                   {draftBgImage && (
                     <div className="space-y-3 pt-2">
-                      <div className="relative h-32 w-full rounded-xl overflow-hidden border border-slate-200 dark:border-white/10">
+                      <div className="relative h-32 w-full rounded-xl overflow-hidden border border-white/10">
                         <img
                           src={draftBgImage}
                           alt="معاينة الخلفية"
                           className="w-full h-full object-cover"
                         />
                         <div
-                          style={{ backgroundColor: `rgba(8, 11, 16, ${draftOverlay / 100})` }}
+                          style={{ backgroundColor: `rgba(18, 17, 26, ${draftOverlay / 100})` }}
                           className="absolute inset-0 flex items-center justify-center text-xs font-bold text-white"
                         >
                           معاينة التعتيم ({draftOverlay}%)
@@ -841,7 +843,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                       <div className="flex items-center gap-3">
                         <Sliders className="h-4 w-4 text-slate-400 shrink-0" />
-                        <label htmlFor="overlay-slider" className="text-xs font-semibold whitespace-nowrap">
+                        <label htmlFor="overlay-slider" className="text-xs font-semibold text-slate-300 whitespace-nowrap">
                           درجة التعتيم:
                         </label>
                         <input
@@ -851,9 +853,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           max={90}
                           value={draftOverlay}
                           onChange={(e) => setDraftOverlay(Number(e.target.value))}
-                          className="flex-1 accent-indigo-600 cursor-pointer"
+                          className="flex-1 accent-[#7B61FF] cursor-pointer"
                         />
-                        <span className="text-xs font-mono tabular-nums w-10 text-left">
+                        <span className="text-xs font-mono tabular-nums text-slate-300 w-10 text-left">
                           {draftOverlay}%
                         </span>
                       </div>
@@ -865,7 +867,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     type="submit"
                     disabled={savingAppearance}
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-5 py-2.5 text-sm font-bold text-white shadow-[0_6px_20px_rgba(94,92,230,0.3)] hover:brightness-110 disabled:opacity-50 cursor-pointer"
                   >
                     <Save className="h-4 w-4" />
                     <span>{savingAppearance ? 'جارٍ الحفظ...' : 'حفظ التخصيص دائمًا'}</span>
@@ -878,26 +880,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'audio' && (
             <div className="space-y-5">
               {/* Audio & Noise Suppression Settings */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-5">
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-5">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#7B61FF]/20 text-[#B3A4FF] shrink-0">
                     <Mic className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="font-display text-base font-bold">
+                    <h2 className="font-display text-base font-bold text-white">
                       إعدادات المايكروفون وعزل الضوضاء
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-400">
                       تُطبّق فورًا على القنوات الصوتية والمكالمات الخاصة دون طلب إذن تلقائي عند فتح التطبيق.
                     </p>
                   </div>
                 </div>
 
                 {/* Noise Suppression Toggle */}
-                <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4">
+                <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.06] bg-[#161420] p-4">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold">عزل الضوضاء (Noise Suppression)</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-sm font-bold text-white">عزل الضوضاء (Noise Suppression)</p>
+                    <p className="text-xs text-slate-400 mt-0.5">
                       يقلل الضجيج المحيط أثناء التحدث في المكالمات الصوتية (مفعّل افتراضيًا).
                     </p>
                   </div>
@@ -919,8 +921,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }}
                     className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
                       audioSettings.noiseSuppression
-                        ? 'bg-emerald-600'
-                        : 'bg-slate-300 dark:bg-slate-700'
+                        ? 'bg-[#38E8C6]'
+                        : 'bg-[#29273A]'
                     }`}
                   >
                     <span
@@ -932,11 +934,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 {/* Microphone Selector */}
-                <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4 space-y-3">
+                <div className="rounded-xl border border-white/[0.06] bg-[#161420] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="mic-device-select"
-                      className="text-xs font-bold text-slate-700 dark:text-slate-200"
+                      className="text-xs font-bold text-slate-200"
                     >
                       اختيار المايكروفون
                     </label>
@@ -944,7 +946,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="button"
                       onClick={loadAudioInputDevices}
                       disabled={refreshingMics}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B3A4FF] hover:underline cursor-pointer"
                     >
                       <RefreshCw className={`h-3 w-3 ${refreshingMics ? 'animate-spin' : ''}`} />
                       <span>تحديث القائمة</span>
@@ -960,7 +962,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       });
                       onNotify('تم حفظ اختيار المايكروفون وتطبيقه');
                     }}
-                    className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-xl border border-white/10 bg-[#12111A] px-3.5 py-2.5 text-xs font-semibold text-slate-100 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
                   >
                     <option value="">المايكروفون الافتراضي للنظام</option>
                     {micDevices.map((d) => (
@@ -969,24 +971,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </option>
                     ))}
                   </select>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-slate-400">
                     ملاحظة: قد تظهر أسماء الأجهزة كاملةً بعد منح المتصفح إذن المايكروفون أثناء أول مكالمة أو تسجيل صوتي.
                   </p>
                 </div>
               </section>
 
               {/* Firebase Cloud Messaging Push Notifications */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500 shrink-0">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#38E8C6]/15 text-[#38E8C6] shrink-0">
                       <BellRing className="h-4 w-4" />
                     </div>
                     <div>
-                      <h2 className="font-display text-base font-bold">
+                      <h2 className="font-display text-base font-bold text-white">
                         الإشعارات الفورية (FCM)
                       </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-400">
                         تنبيهات المكالمات الواردة والرسائل حتى عند تصغير التطبيق.
                       </p>
                     </div>
@@ -994,10 +996,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
                       pushPermission === 'granted'
-                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        ? 'bg-[#38E8C6]/15 text-[#38E8C6]'
                         : pushPermission === 'denied'
-                        ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                        : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                        ? 'bg-red-500/15 text-red-400'
+                        : 'bg-[#222030] text-slate-300'
                     }`}
                   >
                     {pushPermission === 'granted'
@@ -1010,8 +1012,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4">
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#161420] p-4">
+                  <p className="text-xs text-slate-300 leading-relaxed max-w-lg">
                     اضغط «تفعيل الإشعارات» لتسجيل جهازك لاستقبال تنبيهات المكالمات والرسائل عبر خدمة الإشعارات.
                   </p>
                   <button
@@ -1025,7 +1027,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         setEnablingPush(false);
                       }
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#38E8C6] px-4 py-2.5 text-xs font-bold text-[#111018] hover:brightness-105 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <BellRing className="h-3.5 w-3.5" />
                     <span>
@@ -1044,16 +1046,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'blocks' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* List 1: Blocked People / Users */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-4">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/15 text-red-500 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/15 text-red-400 shrink-0">
                     <Ban className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="font-display text-base font-bold">
+                    <h2 className="font-display text-base font-bold text-white">
                       قائمة حظر الأشخاص ({blockedUsers.length})
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-400">
                       حظر أي شخص عبر الآي دي الرقمي (10 أرقام) أو رابط الملف الشخصي.
                     </p>
                   </div>
@@ -1082,7 +1084,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     value={blockUserInput}
                     onChange={(e) => setBlockUserInput(e.target.value)}
                     placeholder="آي دي (10 أرقام) أو رابط..."
-                    className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-red-500"
+                    className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-xs font-mono text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/40"
                   />
                   <button
                     type="submit"
@@ -1094,7 +1096,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </form>
 
                 {blockedUsers.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <p className="py-6 text-center text-xs text-slate-400">
                     لا يوجد أشخاص في قائمة الحظر.
                   </p>
                 ) : (
@@ -1102,13 +1104,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     {blockedUsers.map((b) => (
                       <div
                         key={b.uid}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-3"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#161420] p-3"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Avatar src={b.photoURL} name={b.displayName} size="sm" />
                           <div className="min-w-0">
-                            <p className="text-xs font-bold truncate">{b.displayName}</p>
-                            <p className="text-[11px] font-mono text-slate-500 truncate" dir="ltr">
+                            <p className="text-xs font-bold text-white truncate">{b.displayName}</p>
+                            <p className="text-[11px] font-mono text-slate-400 truncate" dir="ltr">
                               {b.numericId || b.uid}
                             </p>
                           </div>
@@ -1119,7 +1121,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             await onUnblockUser(b.uid);
                             onNotify(`تم إلغاء حظر ${b.displayName}`);
                           }}
-                          className="rounded-lg border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+                          className="rounded-lg border border-white/10 bg-[#222030] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-[#29273A] whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           إلغاء الحظر
                         </button>
@@ -1130,16 +1132,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </section>
 
               {/* List 2: Blocked Friends */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-4">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 shrink-0">
                     <UserX className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="font-display text-base font-bold">
+                    <h2 className="font-display text-base font-bold text-white">
                       قائمة حظر الأصدقاء ({blockedFriends.length})
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-400">
                       إدارة الأصدقاء المحظورين وإيقاف رسائلهم أو فك حظرهم بسهولة.
                     </p>
                   </div>
@@ -1148,7 +1150,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {/* Quick block from current friends */}
                 {friends.filter((f) => !blockedUidSet.has(f.uid)).length > 0 && (
                   <div className="space-y-1.5">
-                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] font-semibold text-slate-400">
                       حظر سريع من قائمة الأصدقاء:
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -1162,7 +1164,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               await onBlockFriend(f);
                               onNotify(`تم حظر الصديق ${f.displayName}`);
                             }}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-2.5 py-1.5 text-xs font-semibold hover:border-amber-500/50 hover:text-amber-500 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#222030] px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-500/50 hover:text-amber-300 cursor-pointer"
                           >
                             <Avatar src={f.photoURL} name={f.displayName} size="sm" className="!h-5 !w-5 !text-[9px]" />
                             <span>{f.displayName}</span>
@@ -1195,7 +1197,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     value={blockFriendInput}
                     onChange={(e) => setBlockFriendInput(e.target.value)}
                     placeholder="أو أدخل آي دي الصديق..."
-                    className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-xs font-mono text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/40"
                   />
                   <button
                     type="submit"
@@ -1207,7 +1209,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </form>
 
                 {blockedFriends.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <p className="py-6 text-center text-xs text-slate-400">
                     لا يوجد أصدقاء محظورون حاليًا.
                   </p>
                 ) : (
@@ -1215,13 +1217,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     {blockedFriends.map((b) => (
                       <div
                         key={b.uid}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-3"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#161420] p-3"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Avatar src={b.photoURL} name={b.displayName} size="sm" />
                           <div className="min-w-0">
-                            <p className="text-xs font-bold truncate">{b.displayName}</p>
-                            <p className="text-[11px] font-mono text-slate-500 truncate" dir="ltr">
+                            <p className="text-xs font-bold text-white truncate">{b.displayName}</p>
+                            <p className="text-[11px] font-mono text-slate-400 truncate" dir="ltr">
                               {b.numericId || b.uid}
                             </p>
                           </div>
@@ -1232,7 +1234,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             await onUnblockUser(b.uid);
                             onNotify(`تم رفع الحظر عن ${b.displayName}`);
                           }}
-                          className="rounded-lg border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+                          className="rounded-lg border border-white/10 bg-[#222030] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-[#29273A] whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           إلغاء الحظر
                         </button>
@@ -1243,23 +1245,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </section>
 
               {/* List 3: Blocked Servers */}
-              <section className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
+              <section className="lg:col-span-2 rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-4">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/15 text-red-500 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/15 text-red-400 shrink-0">
                     <Server className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="font-display text-base font-bold">
+                    <h2 className="font-display text-base font-bold text-white">
                       قائمة السيرفرات المحظورة ({blockedServers.length})
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-400">
                       السيرفرات التي قمت بحظرها لا تظهر في الشاشة الرئيسية أو شريط التنقل حتى تفك حظرها هنا.
                     </p>
                   </div>
                 </div>
 
                 {blockedServers.length === 0 ? (
-                  <p className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <p className="py-5 text-center text-xs text-slate-400">
                     لا توجد سيرفرات محظورة حاليًا. يمكنك حظر أي سيرفر بالضغط المطوّل أو كلك يمين عليه في الشاشة الرئيسية.
                   </p>
                 ) : (
@@ -1267,11 +1269,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     {blockedServers.map((srv) => (
                       <div
                         key={srv.serverId}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-3"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#161420] p-3"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div
-                            style={{ backgroundColor: srv.serverIconColor || '#5865F2' }}
+                            style={{ backgroundColor: srv.serverIconColor || '#7B61FF' }}
                             className="h-9 w-9 rounded-xl overflow-hidden flex items-center justify-center text-sm font-bold text-white shrink-0"
                           >
                             {srv.coverImage ? (
@@ -1285,8 +1287,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             )}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-bold truncate">{srv.serverName}</p>
-                            <p className="text-[10px] font-mono text-slate-500 truncate" dir="ltr">
+                            <p className="text-xs font-bold text-white truncate">{srv.serverName}</p>
+                            <p className="text-[10px] font-mono text-slate-400 truncate" dir="ltr">
                               {srv.serverId}
                             </p>
                           </div>
@@ -1297,7 +1299,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             await onUnblockServer(srv.serverId);
                             onNotify(`تم إلغاء حظر سيرفر ${srv.serverName}`);
                           }}
-                          className="rounded-lg border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+                          className="rounded-lg border border-white/10 bg-[#222030] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-[#29273A] whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           إلغاء الحظر
                         </button>
@@ -1312,25 +1314,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'media' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* Personal Memes (Up to 30) */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500 shrink-0">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#7B61FF]/20 text-[#B3A4FF] shrink-0">
                       <ImageIcon className="h-4 w-4" />
                     </div>
                     <div>
-                      <h2 className="font-display text-base font-bold">مكتبة الميمز الشخصية</h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <h2 className="font-display text-base font-bold text-white">مكتبة الميمز الشخصية</h2>
+                      <p className="text-xs text-slate-400">
                         تُستخدم مباشرة في السيرفرات والمحادثات الخاصة.
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-lg bg-indigo-500/15 px-2.5 py-1 text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                  <span className="rounded-lg bg-[#7B61FF]/20 px-2.5 py-1 text-xs font-mono font-bold text-[#B3A4FF]">
                     {userMemes.length}/{VALIDATION_LIMITS.MAX_USER_MEMES}
                   </span>
                 </div>
 
-                <form onSubmit={handleUploadMeme} className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-3.5 space-y-3">
+                <form onSubmit={handleUploadMeme} className="rounded-xl border border-white/[0.06] bg-[#161420] p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="text"
@@ -1338,11 +1340,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       value={memeTitle}
                       onChange={(e) => setMemeTitle(e.target.value)}
                       placeholder="اسم أو عنوان الميم..."
-                      className="flex-1 min-w-[140px] rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="flex-1 min-w-[140px] rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
                     />
                     <label
                       htmlFor="upload-meme-input"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#222030] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
                     >
                       <Upload className="h-3.5 w-3.5" />
                       <span>اختر صورة / GIF</span>
@@ -1357,7 +1359,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
 
                   {memePreview && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-2.5">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#12111A] p-2.5">
                       <img
                         src={memePreview}
                         alt="معاينة الميم"
@@ -1368,7 +1370,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         disabled={
                           uploadingMeme || userMemes.length >= VALIDATION_LIMITS.MAX_USER_MEMES
                         }
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-45 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-45 cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>{uploadingMeme ? 'جارٍ الإضافة...' : 'إضافة الميم'}</span>
@@ -1378,7 +1380,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </form>
 
                 {userMemes.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <p className="py-8 text-center text-xs text-slate-400">
                     لا توجد ميمز مضافة بعد. يمكنك رفع حتى {VALIDATION_LIMITS.MAX_USER_MEMES} ميمز.
                   </p>
                 ) : (
@@ -1386,7 +1388,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     {userMemes.map((meme) => (
                       <div
                         key={meme.id}
-                        className="group relative rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26]"
+                        className="group relative rounded-xl overflow-hidden border border-white/[0.06] bg-[#161420]"
                       >
                         <img
                           src={meme.imageDataUrl}
@@ -1394,12 +1396,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           className="w-full h-24 object-cover"
                         />
                         <div className="px-2 py-1.5 flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-semibold truncate">{meme.title}</span>
+                          <span className="text-[11px] font-semibold text-slate-200 truncate">{meme.title}</span>
                           <button
                             type="button"
                             onClick={() => onDeleteMeme(meme.id)}
                             aria-label={`حذف ${meme.title}`}
-                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1410,26 +1412,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
               </section>
 
-              {/* Personal Soundboard Clips (Up to 30, <= 10s strictly) */}
-              <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
+              {/* Personal Soundboard Clips (Up to 30, <= 30s strictly) */}
+              <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500 shrink-0">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#38E8C6]/15 text-[#38E8C6] shrink-0">
                       <Music className="h-4 w-4" />
                     </div>
                     <div>
-                      <h2 className="font-display text-base font-bold">مكتبة الأصوات (Soundboard)</h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <h2 className="font-display text-base font-bold text-white">مكتبة الأصوات (Soundboard)</h2>
+                      <p className="text-xs text-slate-400">
                         الحد الأقصى للمقطع الواحد <strong>{VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثانية</strong>.
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  <span className="rounded-lg bg-[#38E8C6]/15 px-2.5 py-1 text-xs font-mono font-bold text-[#38E8C6]">
                     {userSounds.length}/{VALIDATION_LIMITS.MAX_USER_SOUNDS}
                   </span>
                 </div>
 
-                <form onSubmit={handleUploadSound} className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-3.5 space-y-3">
+                <form onSubmit={handleUploadSound} className="rounded-xl border border-white/[0.06] bg-[#161420] p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="text"
@@ -1437,11 +1439,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       value={soundTitle}
                       onChange={(e) => setSoundTitle(e.target.value)}
                       placeholder="اسم المقطع الصوتي..."
-                      className="flex-1 min-w-[140px] rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="flex-1 min-w-[140px] rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#38E8C6] focus:ring-2 focus:ring-[#38E8C6]/40"
                     />
                     <label
                       htmlFor="upload-sound-input"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#222030] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
                     >
                       <Upload className="h-3.5 w-3.5" />
                       <span>اختر صوت (≤ {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ث)</span>
@@ -1456,22 +1458,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
 
                   {soundError && (
-                    <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-500">
+                    <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400">
                       {soundError}
                     </p>
                   )}
 
                   {soundPreviewData && (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#38E8C6]/30 bg-[#38E8C6]/10 px-3 py-2.5">
                       <div className="flex items-center gap-2 min-w-0">
                         <button
                           type="button"
                           onClick={() => playAudioDataUrl(soundPreviewData.audioDataUrl)}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#38E8C6] text-[#111018] hover:brightness-105 cursor-pointer"
                         >
                           <Play className="h-3.5 w-3.5" />
                         </button>
-                        <span className="text-xs font-semibold truncate">
+                        <span className="text-xs font-semibold text-white truncate">
                           جاهز للرفع ({soundPreviewData.durationSec.toFixed(1)} ث)
                         </span>
                       </div>
@@ -1480,7 +1482,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         disabled={
                           uploadingSound || userSounds.length >= VALIDATION_LIMITS.MAX_USER_SOUNDS
                         }
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#38E8C6] px-3.5 py-2 text-xs font-bold text-[#111018] hover:brightness-105 disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>{uploadingSound ? 'جارٍ الرفع...' : 'إضافة الصوت'}</span>
@@ -1490,7 +1492,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </form>
 
                 {userSounds.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <p className="py-8 text-center text-xs text-slate-400">
                     لا توجد مقاطع صوتية بعد. يمكنك إضافة حتى {VALIDATION_LIMITS.MAX_USER_SOUNDS} مقطعًا (≤ {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثانية).
                   </p>
                 ) : (
@@ -1498,20 +1500,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     {userSounds.map((clip) => (
                       <div
                         key={clip.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2.5"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#161420] px-3 py-2.5"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <button
                             type="button"
                             onClick={() => playAudioDataUrl(clip.audioDataUrl)}
                             aria-label={`تشغيل ${clip.title}`}
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white transition-colors cursor-pointer"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#38E8C6]/15 text-[#38E8C6] hover:bg-[#38E8C6] hover:text-[#111018] transition-colors cursor-pointer"
                           >
                             <Volume2 className="h-4 w-4" />
                           </button>
                           <div className="min-w-0">
-                            <p className="text-xs font-bold truncate">{clip.title}</p>
-                            <p className="text-[11px] font-mono text-slate-500">
+                            <p className="text-xs font-bold text-white truncate">{clip.title}</p>
+                            <p className="text-[11px] font-mono text-slate-400">
                               {clip.durationSec.toFixed(1)} ثانية
                             </p>
                           </div>
@@ -1520,7 +1522,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           type="button"
                           onClick={() => onDeleteSound(clip.id)}
                           aria-label={`حذف ${clip.title}`}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1534,14 +1536,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {activeTab === 'vip' && (
             <div className="space-y-5">
-              <section className="rounded-2xl border border-violet-500/25 bg-violet-500/[0.06] p-5 space-y-2">
+              <section className="rounded-2xl border border-[#7B61FF]/30 bg-[#7B61FF]/10 p-5 space-y-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shrink-0">
                     <ShieldCheck className="h-4.5 w-4.5" />
                   </div>
                   <div>
-                    <h2 className="font-display text-base font-bold">إدارة صلاحيات أعضاء VIP</h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                    <h2 className="font-display text-base font-bold text-white">إدارة صلاحيات أعضاء VIP</h2>
+                    <p className="text-xs text-slate-300">
                       تحكّم بشكل مستقل بصلاحيات كل عضو يحمل رتبة VIP في السيرفرات التي تملكها، أو امنح/اسحب الرتبة مباشرة.
                     </p>
                   </div>
@@ -1549,12 +1551,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </section>
 
               {ownedServersWithMembers.length === 0 ? (
-                <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-8 text-center space-y-2">
+                <section className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-8 text-center space-y-2">
                   <Server className="h-8 w-8 mx-auto text-slate-400" />
-                  <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                  <p className="text-sm font-bold text-white">
                     لا تملك أي سيرفر حاليًا
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
                     عند إنشاء سيرفر جديد ومنح رتبة VIP لأحد الأعضاء، سيظهر هنا لتخصيص صلاحياته (الحظر، الطرد، إدارة الصوت، القنوات، الرسائل، الأصوات، وتخصيص السيرفر).
                   </p>
                 </section>
@@ -1568,7 +1570,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     return (
                       <section
                         key={group.serverId}
-                        className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4"
+                        className="rounded-2xl border border-white/[0.06] bg-[#1B1928] p-5 space-y-4"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
@@ -1579,10 +1581,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               {group.serverName.slice(0, 1)}
                             </span>
                             <div className="min-w-0">
-                              <h3 className="font-display text-sm font-bold truncate">
+                              <h3 className="font-display text-sm font-bold text-white truncate">
                                 {group.serverName}
                               </h3>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <p className="text-[11px] text-slate-400">
                                 {vipMembers.length} عضو VIP · {group.members.length} إجمالي الأعضاء
                               </p>
                             </div>
@@ -1596,7 +1598,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   cur === group.serverId ? null : group.serverId
                                 )
                               }
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/35 bg-violet-500/15 px-3 py-1.5 text-xs font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-500/25 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#7B61FF]/35 bg-[#7B61FF]/15 px-3 py-1.5 text-xs font-bold text-[#B3A4FF] hover:bg-[#7B61FF]/25 cursor-pointer"
                             >
                               <Plus className="h-3.5 w-3.5" />
                               <span>{showAddMemberList ? 'إخفاء الأعضاء' : 'منح VIP لعضو'}</span>
@@ -1605,8 +1607,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         </div>
 
                         {showAddMemberList && onSetMemberRole && (
-                          <div className="rounded-xl border border-violet-500/25 bg-white dark:bg-[#161B26] p-3 space-y-2">
-                            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          <div className="rounded-xl border border-[#7B61FF]/30 bg-[#161420] p-3 space-y-2">
+                            <p className="text-[11px] font-bold text-slate-400">
                               اختر عضوًا لترقيته إلى رتبة VIP:
                             </p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
@@ -1615,11 +1617,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 return (
                                   <div
                                     key={member.uid}
-                                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-2.5 py-2"
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#12111A] px-2.5 py-2"
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
                                       <Avatar src={member.photoURL} name={member.displayName} size="sm" />
-                                      <span className="text-xs font-semibold truncate">
+                                      <span className="text-xs font-semibold text-slate-100 truncate">
                                         {member.displayName}
                                       </span>
                                     </div>
@@ -1639,7 +1641,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                           setSavingVipKey(null);
                                         }
                                       }}
-                                      className="rounded-lg bg-violet-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-violet-500 disabled:opacity-50 shrink-0 cursor-pointer"
+                                      className="rounded-lg bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-2.5 py-1 text-[11px] font-bold text-white hover:brightness-110 disabled:opacity-50 shrink-0 cursor-pointer"
                                     >
                                       {savingVipKey === busyKey ? 'جارٍ...' : 'ترقية VIP'}
                                     </button>
@@ -1651,7 +1653,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         )}
 
                         {vipMembers.length === 0 ? (
-                          <p className="rounded-xl border border-dashed border-slate-300 dark:border-white/15 py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                          <p className="rounded-xl border border-dashed border-white/15 py-5 text-center text-xs text-slate-400">
                             لا يوجد أعضاء VIP في هذا السيرفر حاليًا.
                           </p>
                         ) : (
@@ -1665,24 +1667,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               return (
                                 <div
                                   key={vip.uid}
-                                  className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4 space-y-3.5"
+                                  className="rounded-xl border border-white/[0.06] bg-[#161420] p-4 space-y-3.5"
                                 >
-                                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/10">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
                                     <div className="flex items-center gap-2.5 min-w-0">
                                       <Avatar src={vip.photoURL} name={vip.displayName} size="sm" />
                                       <div className="min-w-0">
                                         <div className="flex items-center gap-1.5 flex-wrap">
-                                          <p className="text-xs font-bold truncate">
+                                          <p className="text-xs font-bold text-white truncate">
                                             {vip.displayName}
                                           </p>
-                                          <span className="inline-flex items-center gap-0.5 rounded bg-violet-600/20 px-1.5 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-300 border border-violet-500/30">
+                                          <span className="inline-flex items-center gap-0.5 rounded bg-[#7B61FF]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#B3A4FF] border border-[#7B61FF]/35">
                                             <Sparkles className="h-2.5 w-2.5" />
                                             <span>VIP</span>
                                           </span>
                                         </div>
                                         {vip.numericId && (
                                           <p
-                                            className="text-[10px] font-mono text-slate-500 dark:text-slate-400"
+                                            className="text-[10px] font-mono text-slate-400"
                                             dir="ltr"
                                           >
                                             ID: {vip.numericId}
@@ -1713,7 +1715,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                                 setSavingVipKey(null);
                                               }
                                             }}
-                                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
+                                            className="rounded-lg border border-[#38E8C6]/30 bg-[#38E8C6]/15 px-2.5 py-1 text-[11px] font-bold text-[#38E8C6] hover:bg-[#38E8C6]/25 disabled:opacity-50 cursor-pointer"
                                           >
                                             تفعيل الكل
                                           </button>
@@ -1742,7 +1744,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                                 setSavingVipKey(null);
                                               }
                                             }}
-                                            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-50 cursor-pointer"
+                                            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-500/20 disabled:opacity-50 cursor-pointer"
                                           >
                                             تعطيل الكل
                                           </button>
@@ -1766,7 +1768,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                               setSavingVipKey(null);
                                             }
                                           }}
-                                          className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-bold text-red-600 dark:text-red-400 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
+                                          className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-bold text-red-400 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
                                         >
                                           {roleBusy ? 'جارٍ...' : 'سحب VIP'}
                                         </button>
@@ -1783,13 +1785,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                           key={item.key}
                                           className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 transition-colors ${
                                             enabled
-                                              ? 'border-violet-500/35 bg-violet-500/[0.07]'
-                                              : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14]'
+                                              ? 'border-[#7B61FF]/40 bg-[#7B61FF]/15'
+                                              : 'border-white/[0.06] bg-[#12111A]'
                                           } cursor-pointer`}
                                         >
                                           <div className="min-w-0">
-                                            <p className="text-xs font-bold truncate">{item.label}</p>
-                                            <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                                            <p className="text-xs font-bold text-white truncate">{item.label}</p>
+                                            <p className="text-[10px] text-slate-400 leading-snug">
                                               {item.description}
                                             </p>
                                           </div>
@@ -1820,7 +1822,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                               }
                                             }}
                                             className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
-                                              enabled ? 'bg-violet-600' : 'bg-slate-300 dark:bg-white/15'
+                                              enabled ? 'bg-[#7B61FF]' : 'bg-[#29273A]'
                                             }`}
                                           >
                                             <span

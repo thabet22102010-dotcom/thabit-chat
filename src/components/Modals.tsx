@@ -79,20 +79,20 @@ const BaseModal: React.FC<BaseModalProps> = ({
 }) => {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
     >
       <div
-        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141923] text-slate-900 dark:text-slate-100 p-6 shadow-2xl overflow-hidden`}
+        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-2xl border border-white/[0.08] bg-[#1B1928] text-slate-100 p-6 shadow-2xl overflow-hidden`}
       >
         <div className="flex items-center justify-between gap-4 mb-5 shrink-0">
-          <h2 className="font-display text-lg font-bold truncate">{title}</h2>
+          <h2 className="font-display text-lg font-bold text-white truncate">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="إغلاق النافذة"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#29273A] hover:text-white transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -136,7 +136,7 @@ export const CreateServerModal: React.FC<{
     <BaseModal title="إنشاء سيرفر جديد" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label htmlFor="server-name-input" className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+          <label htmlFor="server-name-input" className="block text-xs font-semibold text-slate-400 mb-2">
             اسم السيرفر
           </label>
           <input
@@ -147,15 +147,15 @@ export const CreateServerModal: React.FC<{
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="مثال: مجتمع المطورين العرب"
-            className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full rounded-xl border border-white/10 bg-[#12111A] px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
           />
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-[11px] text-slate-400">
             يدعم السيرفر حتى {VALIDATION_LIMITS.MAX_SERVER_MEMBERS} عضوًا (آي دي) و{VALIDATION_LIMITS.MAX_SERVER_SOUNDS} مقطعًا صوتيًا.
           </p>
         </div>
 
         <div>
-          <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2.5">
+          <span className="block text-xs font-semibold text-slate-400 mb-2.5">
             لون أيقونة السيرفر
           </span>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -167,7 +167,7 @@ export const CreateServerModal: React.FC<{
                 aria-label={`اختيار اللون ${swatch}`}
                 style={{ backgroundColor: swatch }}
                 className={`h-9 w-9 rounded-xl transition-transform cursor-pointer flex items-center justify-center ${
-                  color === swatch ? 'ring-2 ring-offset-2 ring-indigo-400 dark:ring-offset-[#141923] scale-105' : 'opacity-80 hover:opacity-100'
+                  color === swatch ? 'ring-2 ring-offset-2 ring-[#7B61FF] ring-offset-[#1B1928] scale-105' : 'opacity-80 hover:opacity-100'
                 }`}
               >
                 {color === swatch && <Check className="h-4 w-4 text-white" />}
@@ -176,20 +176,20 @@ export const CreateServerModal: React.FC<{
           </div>
         </div>
 
-        {error && <p className="text-xs font-medium text-red-500">{error}</p>}
+        {error && <p className="text-xs font-medium text-red-400">{error}</p>}
 
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+            className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-[#222030] transition-colors cursor-pointer"
           >
             إلغاء
           </button>
           <button
             type="submit"
             disabled={submitting || !name.trim()}
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(94,92,230,0.3)] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
           >
             {submitting ? 'جارٍ الإنشاء...' : 'إنشاء السيرفر'}
           </button>
@@ -255,17 +255,17 @@ export const CreateChannelModal: React.FC<{
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+          <span className="block text-xs font-semibold text-slate-400 mb-2">
             نوع القناة
           </span>
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10">
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#12111A] border border-white/10">
             <button
               type="button"
               onClick={() => setChannelType('text')}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2 px-3 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-2 rounded-lg py-2 px-3 text-xs font-semibold transition-all cursor-pointer ${
                 channelType === 'text'
-                  ? 'bg-white dark:bg-[#181E2B] text-indigo-600 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <Hash className="h-4 w-4 shrink-0" />
@@ -274,10 +274,10 @@ export const CreateChannelModal: React.FC<{
             <button
               type="button"
               onClick={() => setChannelType('voice')}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2 px-3 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-2 rounded-lg py-2 px-3 text-xs font-semibold transition-all cursor-pointer ${
                 channelType === 'voice'
-                  ? 'bg-white dark:bg-[#181E2B] text-indigo-600 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <Headphones className="h-4 w-4 shrink-0" />
@@ -287,10 +287,10 @@ export const CreateChannelModal: React.FC<{
         </div>
 
         <div>
-          <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+          <span className="block text-xs font-semibold text-slate-400 mb-2">
             الخصوصية والوصول
           </span>
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#12111A] border border-white/10">
             {[
               { id: 'public' as const, label: 'عامة', icon: Globe },
               { id: 'private' as const, label: 'خاصة', icon: Lock },
@@ -303,10 +303,10 @@ export const CreateChannelModal: React.FC<{
                   key={opt.id}
                   type="button"
                   onClick={() => setVisibility(opt.id)}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 px-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 px-2 text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? 'bg-white dark:bg-[#181E2B] text-indigo-600 dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      ? 'bg-[#29273A] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -315,7 +315,7 @@ export const CreateChannelModal: React.FC<{
               );
             })}
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-[11px] text-slate-400">
             {visibility === 'public'
               ? 'متاحة لجميع أعضاء السيرفر.'
               : visibility === 'private'
@@ -326,18 +326,18 @@ export const CreateChannelModal: React.FC<{
 
         {visibility !== 'public' && regularMembers.length > 0 && (
           <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+            <span className="block text-xs font-semibold text-slate-400">
               الأعضاء المسموح لهم ({allowedUids.length})
             </span>
-            <div className="max-h-32 overflow-y-auto rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-2 space-y-1">
+            <div className="max-h-32 overflow-y-auto rounded-xl border border-white/10 bg-[#12111A] p-2 space-y-1">
               {regularMembers.map((m) => {
                 const checked = allowedUids.includes(m.uid);
                 return (
                   <label
                     key={m.uid}
-                    className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-200/60 dark:hover:bg-white/5 cursor-pointer"
+                    className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-[#1D1B2A] cursor-pointer"
                   >
-                    <span className="font-semibold truncate">{m.displayName}</span>
+                    <span className="font-semibold text-slate-200 truncate">{m.displayName}</span>
                     <input
                       type="checkbox"
                       checked={checked}
@@ -346,7 +346,7 @@ export const CreateChannelModal: React.FC<{
                           checked ? prev.filter((id) => id !== m.uid) : [...prev, m.uid]
                         )
                       }
-                      className="accent-indigo-600"
+                      className="accent-[#7B61FF]"
                     />
                   </label>
                 );
@@ -356,7 +356,7 @@ export const CreateChannelModal: React.FC<{
         )}
 
         <div>
-          <label htmlFor="channel-name-input" className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+          <label htmlFor="channel-name-input" className="block text-xs font-semibold text-slate-400 mb-2">
             اسم القناة
           </label>
           <div className="relative">
@@ -373,13 +373,13 @@ export const CreateChannelModal: React.FC<{
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={channelType === 'voice' ? 'مثال: مجلس-الصوت' : 'مثال: النقاش-التقني'}
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] pr-10 pl-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-xl border border-white/10 bg-[#12111A] pr-10 pl-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="channel-desc-input" className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+          <label htmlFor="channel-desc-input" className="block text-xs font-semibold text-slate-400 mb-2">
             وصف القناة (اختياري)
           </label>
           <input
@@ -389,24 +389,24 @@ export const CreateChannelModal: React.FC<{
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="موضوع المحادثة في هذه القناة"
-            className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full rounded-xl border border-white/10 bg-[#12111A] px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
           />
         </div>
 
-        {error && <p className="text-xs font-medium text-red-500">{error}</p>}
+        {error && <p className="text-xs font-medium text-red-400">{error}</p>}
 
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+            className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-[#222030] transition-colors cursor-pointer"
           >
             إلغاء
           </button>
           <button
             type="submit"
             disabled={submitting || !name.trim()}
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(94,92,230,0.3)] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
           >
             {submitting ? 'جارٍ الإنشاء...' : 'إنشاء القناة'}
           </button>
@@ -468,18 +468,18 @@ export const ChannelPrivacyModal: React.FC<{
       <div className="space-y-5">
         {pendingRequests.length > 0 && (
           <section className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-2.5">
-            <p className="text-xs font-bold text-amber-700 dark:text-amber-300">
+            <p className="text-xs font-bold text-amber-300">
               طلبات الدخول المعلّقة ({pendingRequests.length})
             </p>
             <div className="space-y-2 max-h-40 overflow-y-auto">
               {pendingRequests.map((req) => (
                 <div
                   key={req.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#161420] px-3 py-2"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <Avatar src={req.requesterPhotoURL} name={req.requesterName} size="sm" />
-                    <span className="text-xs font-bold truncate">{req.requesterName}</span>
+                    <span className="text-xs font-bold text-white truncate">{req.requesterName}</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
@@ -496,7 +496,7 @@ export const ChannelPrivacyModal: React.FC<{
                           setRespondingId(null);
                         }
                       }}
-                      className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500 cursor-pointer disabled:opacity-50"
+                      className="rounded-lg bg-[#38E8C6] px-2.5 py-1 text-[11px] font-bold text-[#111018] hover:brightness-105 cursor-pointer disabled:opacity-50"
                     >
                       موافقة
                     </button>
@@ -525,7 +525,7 @@ export const ChannelPrivacyModal: React.FC<{
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5">
                 اسم القناة
               </label>
               <input
@@ -533,11 +533,11 @@ export const ChannelPrivacyModal: React.FC<{
                 maxLength={VALIDATION_LIMITS.CHANNEL_NAME_MAX_LEN}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5">
                 الوصف
               </label>
               <input
@@ -545,16 +545,16 @@ export const ChannelPrivacyModal: React.FC<{
                 maxLength={VALIDATION_LIMITS.CHANNEL_DESC_MAX_LEN}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
               />
             </div>
           </div>
 
           <div>
-            <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+            <span className="block text-xs font-semibold text-slate-400 mb-2">
               نوع الخصوصية
             </span>
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#12111A] border border-white/10">
               {[
                 { id: 'public' as const, label: 'عامة', icon: Globe },
                 { id: 'private' as const, label: 'خاصة', icon: Lock },
@@ -569,8 +569,8 @@ export const ChannelPrivacyModal: React.FC<{
                     onClick={() => setVisibility(opt.id)}
                     className={`flex items-center justify-center gap-1.5 rounded-lg py-2 px-2 text-xs font-semibold cursor-pointer ${
                       active
-                        ? 'bg-white dark:bg-[#181E2B] text-indigo-600 dark:text-white shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400'
+                        ? 'bg-[#29273A] text-white shadow-sm'
+                        : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -583,23 +583,23 @@ export const ChannelPrivacyModal: React.FC<{
 
           {visibility !== 'public' && (
             <div className="space-y-2">
-              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <span className="block text-xs font-semibold text-slate-400">
                 الأعضاء المصرح لهم ({allowedUids.length})
               </span>
               {regularMembers.length === 0 ? (
-                <p className="text-xs text-slate-500">لا يوجد أعضاء عاديون في السيرفر حاليًا.</p>
+                <p className="text-xs text-slate-400">لا يوجد أعضاء عاديون في السيرفر حاليًا.</p>
               ) : (
-                <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-2 space-y-1">
+                <div className="max-h-44 overflow-y-auto rounded-xl border border-white/10 bg-[#12111A] p-2 space-y-1">
                   {regularMembers.map((m) => {
                     const checked = allowedUids.includes(m.uid);
                     return (
                       <label
                         key={m.uid}
-                        className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-slate-200/60 dark:hover:bg-white/5 cursor-pointer"
+                        className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-[#1D1B2A] cursor-pointer"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <Avatar src={m.photoURL} name={m.displayName} size="sm" className="!h-6 !w-6" />
-                          <span className="font-semibold truncate">{m.displayName}</span>
+                          <span className="font-semibold text-slate-200 truncate">{m.displayName}</span>
                         </div>
                         <input
                           type="checkbox"
@@ -609,7 +609,7 @@ export const ChannelPrivacyModal: React.FC<{
                               checked ? prev.filter((id) => id !== m.uid) : [...prev, m.uid]
                             )
                           }
-                          className="accent-indigo-600"
+                          className="accent-[#7B61FF]"
                         />
                       </label>
                     );
@@ -619,20 +619,20 @@ export const ChannelPrivacyModal: React.FC<{
             </div>
           )}
 
-          {error && <p className="text-xs font-medium text-red-500">{error}</p>}
+          {error && <p className="text-xs font-medium text-red-400">{error}</p>}
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+              className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-[#222030] cursor-pointer"
             >
               إلغاء
             </button>
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+              className="rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-5 py-2 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50 cursor-pointer"
             >
               {saving ? 'جارٍ الحفظ...' : 'حفظ الخصوصية'}
             </button>
@@ -679,38 +679,38 @@ export const InviteFriendsModal: React.FC<{
   return (
     <BaseModal title={`دعوة أصدقاء إلى ${serverName}`} onClose={onClose}>
       <div className="space-y-4">
-        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+        <p className="text-sm text-slate-400 leading-relaxed">
           أرسل هذا الرابط لأصدقائك ليتمكنوا من الانضمام إلى السيرفر وقراءة القنوات والمشاركة في المحادثات فورًا.
         </p>
 
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-2">
+        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#12111A] p-2">
           <input
             type="text"
             readOnly
             dir="ltr"
             value={inviteUrl}
             onClick={(e) => (e.target as HTMLInputElement).select()}
-            className="flex-1 bg-transparent px-2 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none"
+            className="flex-1 bg-transparent px-2 text-xs font-mono text-slate-200 focus:outline-none"
           />
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? 'تم النسخ' : 'نسخ الرابط'}</span>
           </button>
         </div>
 
-        <div className="flex items-center justify-between pt-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between pt-2 text-xs text-slate-400">
           <span>
-            رمز الدعوة: <strong className="font-mono text-slate-800 dark:text-slate-200">{currentCode}</strong>
+            رمز الدعوة: <strong className="font-mono text-slate-200">{currentCode}</strong>
           </span>
           <button
             type="button"
             onClick={handleRegenerate}
             disabled={regenerating}
-            className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-[#B3A4FF] hover:underline disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${regenerating ? 'animate-spin' : ''}`} />
             <span>إنشاء رابط جديد</span>
@@ -810,7 +810,7 @@ export const JoinInviteModal: React.FC<{
     <BaseModal title="الانضمام إلى سيرفر عبر دعوة" onClose={onClose}>
       <div className="space-y-5">
         <form onSubmit={handleSearch} className="space-y-3">
-          <label htmlFor="invite-input" className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+          <label htmlFor="invite-input" className="block text-xs font-semibold text-slate-400">
             رابط الدعوة أو الرمز
           </label>
           <div className="flex items-center gap-2">
@@ -826,13 +826,13 @@ export const JoinInviteModal: React.FC<{
                   if (error) setError(null);
                 }}
                 placeholder="https://.../?invite=ABC123"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] pr-10 pl-3 py-2.5 text-sm font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-xl border border-white/10 bg-[#12111A] pr-10 pl-3 py-2.5 text-sm font-mono text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
               />
             </div>
             <button
               type="submit"
               disabled={loading || !input.trim()}
-              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-xl border border-white/10 bg-[#222030] px-4 py-2.5 text-sm font-semibold text-slate-200 hover:bg-[#29273A] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {loading ? 'تحقق...' : 'تحقق'}
             </button>
@@ -840,13 +840,13 @@ export const JoinInviteModal: React.FC<{
         </form>
 
         {error && (
-          <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-500">
+          <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-400">
             {error}
           </p>
         )}
 
         {preview && (
-          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-4 flex items-center justify-between gap-4">
+          <div className="rounded-xl border border-white/10 bg-[#161420] p-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <div
                 style={{ backgroundColor: preview.serverIconColor }}
@@ -855,15 +855,15 @@ export const JoinInviteModal: React.FC<{
                 {preview.serverName.charAt(0)}
               </div>
               <div className="min-w-0">
-                <p className="text-xs text-slate-500 dark:text-slate-400">تمت دعوتك إلى سيرفر</p>
-                <p className="text-sm font-bold truncate">{preview.serverName}</p>
+                <p className="text-xs text-slate-400">تمت دعوتك إلى سيرفر</p>
+                <p className="text-sm font-bold text-white truncate">{preview.serverName}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={handleConfirmJoin}
               disabled={joining}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <UserPlus className="h-4 w-4" />
               <span>{joining ? 'جارٍ الانضمام...' : 'انضمام'}</span>
@@ -923,29 +923,29 @@ export const ProfileCardModal: React.FC<{
   return (
     <BaseModal title="بطاقة الملف الشخصي" onClose={onClose}>
       <div className="space-y-5">
-        <div className="flex items-center gap-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-4">
+        <div className="flex items-center gap-4 rounded-xl border border-white/[0.08] bg-[#161420] p-4">
           <Avatar src={profile.photoURL} name={profile.displayName} size="lg" className="!h-14 !w-14" />
           <div className="min-w-0 flex-1">
-            <h3 className="font-display text-base font-bold truncate">{profile.displayName}</h3>
-            <p className="text-xs font-mono text-indigo-600 dark:text-indigo-400 mt-0.5" dir="ltr">
+            <h3 className="font-display text-base font-bold text-white truncate">{profile.displayName}</h3>
+            <p className="text-xs font-mono text-[#B3A4FF] mt-0.5" dir="ltr">
               ID: {displayId}
             </p>
           </div>
         </div>
 
         <div className="space-y-2.5">
-          <div className="rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2 space-y-2">
+          <div className="rounded-xl border border-white/[0.08] bg-[#161420] px-3 py-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <span className="block text-[10px] font-semibold text-slate-500">آي دي الملف (10 أرقام)</span>
-                <code className="text-xs font-mono font-bold" dir="ltr">{displayId}</code>
+                <span className="block text-[10px] font-semibold text-slate-400">آي دي الملف (10 أرقام)</span>
+                <code className="text-xs font-mono font-bold text-white" dir="ltr">{displayId}</code>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {isSelf && onOpenChangeNumericId && (
                   <button
                     type="button"
                     onClick={onOpenChangeNumericId}
-                    className="inline-flex items-center gap-1 rounded-lg bg-violet-500/10 px-2.5 py-1.5 text-xs font-semibold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#7B61FF]/15 px-2.5 py-1.5 text-xs font-semibold text-[#B3A4FF] hover:bg-[#7B61FF]/25 cursor-pointer"
                   >
                     <Pencil className="h-3 w-3" />
                     <span>تغيير المعرّف</span>
@@ -957,24 +957,24 @@ export const ProfileCardModal: React.FC<{
                     await navigator.clipboard.writeText(displayId);
                     onNotify('تم نسخ الآي دي الرقمي');
                   }}
-                  className="rounded-lg bg-indigo-500/10 px-2.5 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 cursor-pointer"
+                  className="rounded-lg bg-[#222030] px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
                 >
                   نسخ الرقم
                 </button>
               </div>
             </div>
             {isSelf && nextIdChangeDate && (
-              <p className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+              <p className="flex items-center gap-1.5 text-[11px] text-amber-400">
                 <Clock className="h-3 w-3 shrink-0" />
                 <span>موعد التغيير القادم: {formatArabicDateTime(nextIdChangeDate)}</span>
               </p>
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#161420] px-3 py-2.5">
             <div className="min-w-0 flex-1">
-              <span className="block text-[10px] font-semibold text-slate-500">رابط الملف الشخصي</span>
-              <p className="text-[11px] font-mono truncate text-slate-600 dark:text-slate-300" dir="ltr">
+              <span className="block text-[10px] font-semibold text-slate-400">رابط الملف الشخصي</span>
+              <p className="text-[11px] font-mono truncate text-slate-300" dir="ltr">
                 {link}
               </p>
             </div>
@@ -984,7 +984,7 @@ export const ProfileCardModal: React.FC<{
                 await navigator.clipboard.writeText(link);
                 onNotify('تم نسخ رابط الملف الشخصي');
               }}
-              className="rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 shrink-0 cursor-pointer"
+              className="rounded-lg bg-[#38E8C6]/15 px-2.5 py-1.5 text-xs font-semibold text-[#38E8C6] hover:bg-[#38E8C6]/25 shrink-0 cursor-pointer"
             >
               نسخ الرابط
             </button>
@@ -994,7 +994,7 @@ export const ProfileCardModal: React.FC<{
         {actionError && (
           <p
             role="alert"
-            className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-medium text-red-500"
+            className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-medium text-red-400"
           >
             {actionError}
           </p>
@@ -1040,7 +1040,7 @@ export const ProfileCardModal: React.FC<{
                     setBusy(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-500 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
               >
                 <Ban className="h-3.5 w-3.5" />
                 <span>حظر الشخص</span>
@@ -1065,7 +1065,7 @@ export const ProfileCardModal: React.FC<{
                     setBusy(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#38E8C6] px-4 py-2 text-xs font-bold text-[#111018] hover:brightness-105 disabled:opacity-50 cursor-pointer"
               >
                 <Phone className="h-3.5 w-3.5" />
                 <span>اتصال خاص</span>
@@ -1091,13 +1091,13 @@ export const ProfileCardModal: React.FC<{
                       setBusy(false);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#38E8C6] px-4 py-2 text-xs font-bold text-[#111018] hover:brightness-105 disabled:opacity-50 cursor-pointer"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>قبول طلب الصداقة</span>
                 </button>
               ) : hasPendingOutgoing || sentLocal ? (
-                <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#38E8C6]/30 bg-[#38E8C6]/15 px-4 py-2 text-xs font-semibold text-[#38E8C6]">
                   <Check className="h-3.5 w-3.5" />
                   <span>تم إرسال الطلب ✓</span>
                 </span>
@@ -1119,7 +1119,7 @@ export const ProfileCardModal: React.FC<{
                       setBusy(false);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50 cursor-pointer"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   <span>{busy ? 'جارٍ الإرسال...' : 'إضافة صديق'}</span>
@@ -1229,34 +1229,34 @@ export const ChangeNumericIdModal: React.FC<{
   return (
     <BaseModal title="تغيير المعرّف الرقمي" onClose={onClose}>
       <div className="space-y-4">
-        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-3 flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-white/[0.08] bg-[#161420] px-3.5 py-3 flex items-center justify-between gap-3">
           <div>
-            <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="block text-[11px] font-semibold text-slate-400">
               معرّفك الحالي
             </span>
-            <code dir="ltr" className="text-sm font-mono font-bold tracking-widest text-indigo-600 dark:text-indigo-400">
+            <code dir="ltr" className="text-sm font-mono font-bold tracking-widest text-[#B3A4FF]">
               {currentNumericId}
             </code>
           </div>
-          <span className="rounded-lg bg-slate-200 dark:bg-white/10 px-2.5 py-1 text-[10px] font-bold text-slate-700 dark:text-slate-300">
+          <span className="rounded-lg bg-[#222030] px-2.5 py-1 text-[10px] font-bold text-slate-200">
             مرة كل 30 يومًا
           </span>
         </div>
 
         {isCooldownActive && nextChangeDate ? (
           <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 space-y-2">
-            <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-bold text-xs">
+            <div className="flex items-center gap-2 text-amber-300 font-bold text-xs">
               <Clock className="h-4 w-4 shrink-0" />
               <span>لا يمكنك تغيير المعرّف حاليًا</span>
             </div>
-            <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+            <p className="text-xs text-slate-200 leading-relaxed">
               يُسمح بتغيير المعرّف مرة واحدة فقط كل 30 يومًا.
             </p>
-            <div className="rounded-lg bg-white/70 dark:bg-[#0B0E14] px-3 py-2 border border-amber-500/20">
-              <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="rounded-lg bg-[#12111A] px-3 py-2 border border-amber-500/20">
+              <span className="block text-[10px] font-semibold text-slate-400">
                 موعد التغيير القادم
               </span>
-              <p className="text-xs font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+              <p className="text-xs font-bold text-amber-300 mt-0.5">
                 {formatArabicDateTime(nextChangeDate)}
               </p>
             </div>
@@ -1267,14 +1267,14 @@ export const ChangeNumericIdModal: React.FC<{
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="new-numeric-id-input"
-                  className="text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  className="text-xs font-semibold text-slate-300"
                 >
                   المعرّف الجديد (10 أرقام فقط)
                 </label>
                 <span
                   className={`text-[11px] font-mono font-bold ${
                     digitsInput.length === 10
-                      ? 'text-emerald-600 dark:text-emerald-400'
+                      ? 'text-[#38E8C6]'
                       : 'text-slate-400'
                   }`}
                 >
@@ -1292,13 +1292,13 @@ export const ChangeNumericIdModal: React.FC<{
                   placeholder="مثال: 1234567890"
                   maxLength={10}
                   autoFocus
-                  className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5 text-sm font-mono font-bold tracking-widest text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#12111A] px-3.5 py-2.5 text-sm font-mono font-bold tracking-widest text-white placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
                 />
                 <button
                   type="button"
                   disabled={checking || digitsInput.length !== 10}
                   onClick={() => runAvailabilityCheck()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#222030] px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:bg-[#29273A] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {checking ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1308,7 +1308,7 @@ export const ChangeNumericIdModal: React.FC<{
                   <span>فحص التوفر</span>
                 </button>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+              <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
                 أدخل 10 أرقام إنجليزية فقط. بعد الحفظ لن تتمكن من تغيير المعرّف مرة أخرى إلا بعد 30 يومًا.
               </p>
             </div>
@@ -1318,8 +1318,8 @@ export const ChangeNumericIdModal: React.FC<{
                 role="status"
                 className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
                   availabilityStatus.available
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                    : 'border-red-500/30 bg-red-500/10 text-red-500'
+                    ? 'border-[#38E8C6]/30 bg-[#38E8C6]/15 text-[#38E8C6]'
+                    : 'border-red-500/30 bg-red-500/10 text-red-400'
                 }`}
               >
                 {availabilityStatus.message}
@@ -1329,7 +1329,7 @@ export const ChangeNumericIdModal: React.FC<{
             {error && (
               <p
                 role="alert"
-                className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-500"
+                className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-400"
               >
                 {error}
               </p>
@@ -1339,14 +1339,14 @@ export const ChangeNumericIdModal: React.FC<{
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-200 dark:border-white/10 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                className="rounded-xl border border-white/10 bg-[#222030] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
                 disabled={saving || checking || digitsInput.length !== 10}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-4 py-2 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50 cursor-pointer"
               >
                 {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>{saving ? 'جارٍ الحفظ...' : 'حفظ المعرّف الجديد'}</span>
@@ -1429,26 +1429,26 @@ export const MemberActionModal: React.FC<{
     <BaseModal title={`إدارة العضو · ${member.displayName}`} onClose={onClose}>
       <div className="space-y-5">
         {/* Member Header */}
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3.5">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#161420] p-3.5">
           <div className="flex items-center gap-3 min-w-0">
             <Avatar src={member.photoURL} name={member.displayName} size="md" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <p className="text-sm font-bold truncate">{member.displayName}</p>
+                <p className="text-sm font-bold text-white truncate">{member.displayName}</p>
                 {member.role === 'owner' && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
                     <Crown className="h-3 w-3" />
                     <span>المالك</span>
                   </span>
                 )}
                 {member.role === 'vip' && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-violet-600/20 px-1.5 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-300 border border-violet-500/30">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#7B61FF]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#B3A4FF] border border-[#7B61FF]/35">
                     <Sparkles className="h-3 w-3" />
                     <span>VIP</span>
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-400">
                 <span>ID ثابت: {member.numericId || member.uid}</span>
               </div>
             </div>
@@ -1471,7 +1471,7 @@ export const MemberActionModal: React.FC<{
                   }
                 }}
                 title="اتصال خاص خارج السيرفر"
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#38E8C6] px-2.5 py-1.5 text-xs font-bold text-[#111018] hover:brightness-105 cursor-pointer"
               >
                 <Phone className="h-3.5 w-3.5" />
                 <span>اتصال</span>
@@ -1484,7 +1484,7 @@ export const MemberActionModal: React.FC<{
                 onNotify('تم نسخ آي دي العضو');
               }}
               title="نسخ آي دي العضو"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#222030] text-slate-300 hover:bg-[#29273A] cursor-pointer"
             >
               <Copy className="h-3.5 w-3.5" />
             </button>
@@ -1493,14 +1493,14 @@ export const MemberActionModal: React.FC<{
 
         {/* Owner-Only VIP Role Assignment */}
         {isServerOwner && !isSelf && member.role !== 'owner' && onToggleVip && (
-          <section className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4 space-y-2.5">
+          <section className="rounded-xl border border-[#7B61FF]/35 bg-[#7B61FF]/10 p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                <p className="text-xs font-bold text-[#B3A4FF] flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4" />
                   <span>رتبة VIP (إدارة السيرفر)</span>
                 </p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
                   يمتلك عضو VIP صلاحيات إدارة الأعضاء وكتمهم وطردهم وتعديل اسم وصورة غلاف السيرفر، ولا يمكنه حذف السيرفر أو مغادرته.
                 </p>
               </div>
@@ -1517,8 +1517,8 @@ export const MemberActionModal: React.FC<{
                 }}
                 className={`rounded-xl px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
                   member.role === 'vip'
-                    ? 'bg-slate-700 hover:bg-slate-600'
-                    : 'bg-violet-600 hover:bg-violet-500'
+                    ? 'bg-[#29273A] hover:bg-[#333048]'
+                    : 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] hover:brightness-110'
                 }`}
               >
                 {member.role === 'vip' ? 'إزالة رتبة VIP' : 'منح رتبة VIP'}
@@ -1529,13 +1529,13 @@ export const MemberActionModal: React.FC<{
 
         {/* Local Per-User Volume Control (0% to 200%) */}
         {!isSelf && (
-          <section className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-4 space-y-3">
+          <section className="rounded-xl border border-white/[0.08] bg-[#161420] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-indigo-500" />
-                <span className="text-xs font-bold">مستوى صوت هذا العضو لديك (محليًا)</span>
+                <Sliders className="h-4 w-4 text-[#B3A4FF]" />
+                <span className="text-xs font-bold text-slate-200">مستوى صوت هذا العضو لديك (محليًا)</span>
               </div>
-              <span className="rounded-lg bg-indigo-600 px-2 py-0.5 text-xs font-mono font-bold text-white tabular-nums">
+              <span className="rounded-lg bg-[#7B61FF] px-2 py-0.5 text-xs font-mono font-bold text-white tabular-nums">
                 {volDraft}%
               </span>
             </div>
@@ -1553,7 +1553,7 @@ export const MemberActionModal: React.FC<{
               }}
               onMouseUp={() => onSaveLocalVolume(volDraft)}
               onTouchEnd={() => onSaveLocalVolume(volDraft)}
-              className="w-full accent-indigo-600 cursor-pointer"
+              className="w-full accent-[#7B61FF] cursor-pointer"
             />
 
             <div className="flex items-center justify-between gap-1.5">
@@ -1568,8 +1568,8 @@ export const MemberActionModal: React.FC<{
                   }}
                   className={`flex-1 rounded-lg py-1 text-[11px] font-mono font-semibold cursor-pointer transition-colors ${
                     volDraft === preset
-                      ? 'bg-indigo-600 text-white'
-                      : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                      ? 'bg-[#7B61FF] text-white'
+                      : 'border border-white/10 bg-[#222030] text-slate-300 hover:bg-[#29273A]'
                   }`}
                 >
                   {preset}%
@@ -1579,12 +1579,10 @@ export const MemberActionModal: React.FC<{
           </section>
         )}
 
-
-
         {/* Owner / VIP Voice & Server Moderation */}
         {canModerateMember && (
           <section className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-3">
-            <p className="text-xs font-bold text-amber-600 dark:text-amber-400">
+            <p className="text-xs font-bold text-amber-400">
               صلاحيات الإدارة (المالك / VIP)
             </p>
 
@@ -1604,7 +1602,7 @@ export const MemberActionModal: React.FC<{
                   className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
                     member.serverMuted
                       ? 'bg-red-600 text-white'
-                      : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] hover:bg-slate-100 dark:hover:bg-white/10'
+                      : 'border border-white/10 bg-[#222030] text-slate-200 hover:bg-[#29273A]'
                   }`}
                 >
                   {member.serverMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -1627,7 +1625,7 @@ export const MemberActionModal: React.FC<{
                   className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
                     member.serverDeafened
                       ? 'bg-red-600 text-white'
-                      : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] hover:bg-slate-100 dark:hover:bg-white/10'
+                      : 'border border-white/10 bg-[#222030] text-slate-200 hover:bg-[#29273A]'
                   }`}
                 >
                   {member.serverDeafened ? (
@@ -1653,7 +1651,7 @@ export const MemberActionModal: React.FC<{
                     setBusyAction(false);
                   }
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25 cursor-pointer"
               >
                 <PhoneOff className="h-3.5 w-3.5" />
                 <span>فصل العضو من القناة الصوتية (بدون طرد من السيرفر)</span>
@@ -1665,7 +1663,7 @@ export const MemberActionModal: React.FC<{
                 <select
                   value={targetMoveChannelId}
                   onChange={(e) => setTargetMoveChannelId(e.target.value)}
-                  className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-[#7B61FF]"
                 >
                   {otherVoiceChannels.map((vc) => (
                     <option key={vc.id} value={vc.id}>
@@ -1687,7 +1685,7 @@ export const MemberActionModal: React.FC<{
                       setBusyAction(false);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <ArrowRightLeft className="h-3.5 w-3.5" />
                   <span>نقل للقناة</span>
@@ -1719,7 +1717,7 @@ export const MemberActionModal: React.FC<{
                 await onBlockUser();
                 onClose();
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-500 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-400 hover:underline cursor-pointer"
             >
               <Ban className="h-3.5 w-3.5" />
               <span>حظر هذا الشخص</span>
@@ -1727,7 +1725,7 @@ export const MemberActionModal: React.FC<{
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+              className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-[#222030] cursor-pointer"
             >
               إغلاق
             </button>
@@ -1853,33 +1851,33 @@ export const ServerSettingsModal: React.FC<{
       <div className="space-y-4">
         {/* Capacity Summary */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3">
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-white/[0.08] bg-[#161420] p-3">
+            <p className="text-[11px] font-semibold text-slate-400">
               سعة الأعضاء (الآي دي)
             </p>
-            <p className="text-base font-mono font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">
+            <p className="text-base font-mono font-bold text-[#B3A4FF] mt-0.5">
               {members.length} / {VALIDATION_LIMITS.MAX_SERVER_MEMBERS}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3">
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-white/[0.08] bg-[#161420] p-3">
+            <p className="text-[11px] font-semibold text-slate-400">
               المقاطع الصوتية بالسيرفر (≤ {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC}ث)
             </p>
-            <p className="text-base font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+            <p className="text-base font-mono font-bold text-[#38E8C6] mt-0.5">
               {serverSounds.length} / {VALIDATION_LIMITS.MAX_SERVER_SOUNDS}
             </p>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0E14]">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#12111A] border border-white/[0.06]">
           <button
             type="button"
             onClick={() => setTab('members')}
             className={`flex-1 min-w-[110px] rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
               tab === 'members'
-                ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-sm'
+                : 'text-slate-400 hover:text-white hover:bg-[#1D1B2A]'
             }`}
           >
             الأعضاء والـ VIP ({members.length}/50)
@@ -1889,8 +1887,8 @@ export const ServerSettingsModal: React.FC<{
             onClick={() => setTab('sounds')}
             className={`flex-1 min-w-[90px] rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
               tab === 'sounds'
-                ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-sm'
+                : 'text-slate-400 hover:text-white hover:bg-[#1D1B2A]'
             }`}
           >
             الأصوات ({serverSounds.length}/50)
@@ -1901,8 +1899,8 @@ export const ServerSettingsModal: React.FC<{
               onClick={() => setTab('customize')}
               className={`flex-1 min-w-[110px] rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
                 tab === 'customize'
-                  ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-[#1D1B2A]'
               }`}
             >
               تخصيص السيرفر
@@ -1914,8 +1912,8 @@ export const ServerSettingsModal: React.FC<{
               onClick={() => setTab('bans')}
               className={`flex-1 min-w-[90px] rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
                 tab === 'bans'
-                  ? 'bg-white dark:bg-[#181E2B] text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-[#1D1B2A]'
               }`}
             >
               المحظورون ({bans.length})
@@ -1928,7 +1926,7 @@ export const ServerSettingsModal: React.FC<{
             {members.map((m) => (
               <div
                 key={m.uid}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#161420] p-3"
               >
                 <button
                   type="button"
@@ -1941,21 +1939,21 @@ export const ServerSettingsModal: React.FC<{
                   <Avatar src={m.photoURL} name={m.displayName} size="sm" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <p className="text-xs font-bold truncate">{m.displayName}</p>
+                      <p className="text-xs font-bold text-white truncate">{m.displayName}</p>
                       {m.role === 'owner' && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                        <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
                           <Crown className="h-3 w-3" />
                           <span>المالك</span>
                         </span>
                       )}
                       {m.role === 'vip' && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-violet-600/20 px-1.5 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-300 border border-violet-500/30">
+                        <span className="inline-flex items-center gap-0.5 rounded bg-[#7B61FF]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#B3A4FF] border border-[#7B61FF]/35">
                           <Sparkles className="h-3 w-3" />
                           <span>VIP</span>
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] font-mono text-slate-500" dir="ltr">
+                    <p className="text-[11px] font-mono text-slate-400" dir="ltr">
                       ID: {m.numericId || m.uid}
                     </p>
                   </div>
@@ -1976,8 +1974,8 @@ export const ServerSettingsModal: React.FC<{
                       }}
                       className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
                         m.role === 'vip'
-                          ? 'border border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-300 hover:bg-violet-500/25'
-                          : 'bg-violet-600 text-white hover:bg-violet-500'
+                          ? 'border border-[#7B61FF]/40 bg-[#7B61FF]/15 text-[#B3A4FF] hover:bg-[#7B61FF]/25'
+                          : 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white hover:brightness-110'
                       }`}
                     >
                       <Sparkles className="h-3 w-3" />
@@ -1997,7 +1995,7 @@ export const ServerSettingsModal: React.FC<{
                       await navigator.clipboard.writeText(m.numericId || m.uid);
                       onNotify(`تم نسخ آي دي ${m.displayName}`);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#222030] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
                   >
                     <Copy className="h-3 w-3" />
                     <span>نسخ ID</span>
@@ -2030,7 +2028,7 @@ export const ServerSettingsModal: React.FC<{
             className="space-y-4"
           >
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5">
                 اسم السيرفر
               </label>
               <input
@@ -2038,12 +2036,12 @@ export const ServerSettingsModal: React.FC<{
                 maxLength={VALIDATION_LIMITS.SERVER_NAME_MAX_LEN}
                 value={serverNameDraft}
                 onChange={(e) => setServerNameDraft(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-xl border border-white/10 bg-[#12111A] px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
               />
             </div>
 
             <div>
-              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+              <span className="block text-xs font-semibold text-slate-400 mb-2">
                 لون السيرفر
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -2055,7 +2053,7 @@ export const ServerSettingsModal: React.FC<{
                     style={{ backgroundColor: swatch }}
                     className={`h-8 w-8 rounded-xl flex items-center justify-center cursor-pointer ${
                       serverColorDraft === swatch
-                        ? 'ring-2 ring-offset-2 ring-indigo-400 dark:ring-offset-[#141923]'
+                        ? 'ring-2 ring-offset-2 ring-[#7B61FF] ring-offset-[#1B1928]'
                         : 'opacity-80 hover:opacity-100'
                     }`}
                   >
@@ -2066,11 +2064,11 @@ export const ServerSettingsModal: React.FC<{
             </div>
 
             <div className="space-y-2">
-              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <span className="block text-xs font-semibold text-slate-400">
                 صورة غلاف السيرفر
               </span>
               {serverCoverDraft ? (
-                <div className="relative h-32 w-full rounded-xl overflow-hidden border border-slate-200 dark:border-white/10">
+                <div className="relative h-32 w-full rounded-xl overflow-hidden border border-white/10">
                   <img
                     src={serverCoverDraft}
                     alt="معاينة غلاف السيرفر"
@@ -2085,7 +2083,7 @@ export const ServerSettingsModal: React.FC<{
                   </button>
                 </div>
               ) : (
-                <div className="h-24 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0B0E14] flex flex-col items-center justify-center text-xs text-slate-500 gap-1">
+                <div className="h-24 rounded-xl border border-dashed border-white/15 bg-[#12111A] flex flex-col items-center justify-center text-xs text-slate-400 gap-1">
                   <Image className="h-5 w-5 opacity-60" />
                   <span>لا توجد صورة غلاف حاليًا</span>
                 </div>
@@ -2093,7 +2091,7 @@ export const ServerSettingsModal: React.FC<{
 
               <label
                 htmlFor="upload-server-cover-input"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#222030] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>{serverCoverDraft ? 'تغيير صورة الغلاف' : 'رفع صورة غلاف'}</span>
@@ -2111,15 +2109,15 @@ export const ServerSettingsModal: React.FC<{
               <button
                 type="submit"
                 disabled={savingProfile || !serverNameDraft.trim()}
-                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+                className="rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-5 py-2.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50 cursor-pointer"
               >
                 {savingProfile ? 'جارٍ الحفظ...' : 'حفظ تعديلات السيرفر'}
               </button>
             </div>
 
             {/* Danger / Administrative Zone: VIP can reset server; Owner ONLY can disable/delete */}
-            <div className="pt-4 border-t border-slate-200 dark:border-white/10 space-y-2.5">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            <div className="pt-4 border-t border-white/[0.08] space-y-2.5">
+              <p className="text-xs font-bold text-slate-300">
                 إجراءات إدارية متقدمة
               </p>
 
@@ -2131,7 +2129,7 @@ export const ServerSettingsModal: React.FC<{
                       onClose();
                       onResetServer();
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25 cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     <span>إعادة ضبط السيرفر</span>
@@ -2145,10 +2143,10 @@ export const ServerSettingsModal: React.FC<{
                       onClose();
                       onToggleDisableServer();
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold cursor-pointer ${
                       server.disabled
-                        ? 'bg-emerald-600 hover:bg-emerald-500'
-                        : 'bg-amber-600 hover:bg-amber-500'
+                        ? 'bg-[#38E8C6] text-[#111018] hover:brightness-105'
+                        : 'bg-amber-600 text-white hover:bg-amber-500'
                     }`}
                   >
                     <Power className="h-3.5 w-3.5" />
@@ -2172,7 +2170,7 @@ export const ServerSettingsModal: React.FC<{
               </div>
 
               {!isServerOwner && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-slate-400">
                   يمكن للـ VIP إعادة ضبط السيرفر وتعديل هويته، بينما إيقاف السيرفر أو حذفه نهائيًا مقتصر على المالك فقط.
                 </p>
               )}
@@ -2203,7 +2201,7 @@ export const ServerSettingsModal: React.FC<{
                   setUploadingSound(false);
                 }
               }}
-              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3.5 space-y-3"
+              className="rounded-xl border border-white/[0.08] bg-[#161420] p-3.5 space-y-3"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -2212,11 +2210,11 @@ export const ServerSettingsModal: React.FC<{
                   value={soundTitle}
                   onChange={(e) => setSoundTitle(e.target.value)}
                   placeholder="اسم المقطع الصوتي..."
-                  className="flex-1 min-w-[140px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="flex-1 min-w-[140px] rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#38E8C6] focus:ring-2 focus:ring-[#38E8C6]/40"
                 />
                 <label
                   htmlFor="upload-server-sound-input"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#222030] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   <span>اختر صوت (≤ {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC}ث)</span>
@@ -2231,22 +2229,22 @@ export const ServerSettingsModal: React.FC<{
               </div>
 
               {soundError && (
-                <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-500">
+                <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400">
                   {soundError}
                 </p>
               )}
 
               {soundData && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#38E8C6]/30 bg-[#38E8C6]/10 px-3 py-2">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => playAudioDataUrl(soundData.audioDataUrl)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#38E8C6] text-[#111018] cursor-pointer"
                     >
                       <Play className="h-3.5 w-3.5" />
                     </button>
-                    <span className="text-xs font-semibold">
+                    <span className="text-xs font-semibold text-white">
                       المدة: {soundData.durationSec.toFixed(1)} ثانية
                     </span>
                   </div>
@@ -2255,7 +2253,7 @@ export const ServerSettingsModal: React.FC<{
                     disabled={
                       uploadingSound || serverSounds.length >= VALIDATION_LIMITS.MAX_SERVER_SOUNDS
                     }
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-45 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#38E8C6] px-3.5 py-1.5 text-xs font-bold text-[#111018] hover:brightness-105 disabled:opacity-45 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{uploadingSound ? 'جارٍ الرفع...' : 'رفع للسيرفر'}</span>
@@ -2265,7 +2263,7 @@ export const ServerSettingsModal: React.FC<{
             </form>
 
             {serverSounds.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              <p className="py-6 text-center text-xs text-slate-400">
                 لا توجد مقاطع صوتية في السيرفر بعد (الحد الأقصى {VALIDATION_LIMITS.MAX_SERVER_SOUNDS} مقطعًا).
               </p>
             ) : (
@@ -2273,19 +2271,19 @@ export const ServerSettingsModal: React.FC<{
                 {serverSounds.map((clip) => (
                   <div
                     key={clip.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3 py-2.5"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#161420] px-3 py-2.5"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <button
                         type="button"
                         onClick={() => playAudioDataUrl(clip.audioDataUrl)}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white cursor-pointer"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#38E8C6]/15 text-[#38E8C6] hover:bg-[#38E8C6] hover:text-[#111018] cursor-pointer"
                       >
                         <Music className="h-4 w-4" />
                       </button>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold truncate">{clip.title}</p>
-                        <p className="text-[11px] font-mono text-slate-500">
+                        <p className="text-xs font-bold text-white truncate">{clip.title}</p>
+                        <p className="text-[11px] font-mono text-slate-400">
                           {clip.durationSec.toFixed(1)}ث · {clip.createdByName || 'عضو'}
                         </p>
                       </div>
@@ -2295,7 +2293,7 @@ export const ServerSettingsModal: React.FC<{
                         type="button"
                         onClick={() => onDeleteServerSound(clip.id)}
                         aria-label={`حذف ${clip.title}`}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -2310,26 +2308,26 @@ export const ServerSettingsModal: React.FC<{
         {tab === 'bans' && allowBanMembers && (
           <div className="space-y-2 max-h-80 overflow-y-auto">
             {bans.length === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              <p className="py-8 text-center text-xs text-slate-400">
                 لا يوجد أعضاء محظورون حاليًا.
               </p>
             ) : (
               bans.map((ban) => (
                 <div
                   key={ban.uid}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#161420] px-3.5 py-2.5"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <ShieldBan className="h-4 w-4 text-red-500 shrink-0" />
+                    <ShieldBan className="h-4 w-4 text-red-400 shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-xs font-bold truncate">{ban.displayName}</p>
-                      <p className="text-[11px] font-mono text-slate-500 truncate">{ban.uid}</p>
+                      <p className="text-xs font-bold text-white truncate">{ban.displayName}</p>
+                      <p className="text-[11px] font-mono text-slate-400 truncate">{ban.uid}</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onUnban(ban.uid)}
-                    className="rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] px-3 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                    className="rounded-lg border border-white/10 bg-[#222030] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
                   >
                     رفع الحظر
                   </button>
@@ -2366,7 +2364,7 @@ export const ConfirmActionModal: React.FC<{
 
   return (
     <BaseModal title={title} onClose={onClose}>
-      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
+      <p className="text-sm text-slate-300 leading-relaxed mb-6">
         {description}
       </p>
       <div className="flex items-center justify-end gap-3">
@@ -2374,7 +2372,7 @@ export const ConfirmActionModal: React.FC<{
           type="button"
           onClick={onClose}
           disabled={submitting}
-          className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+          className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-[#222030] transition-colors cursor-pointer"
         >
           إلغاء
         </button>
@@ -2382,10 +2380,10 @@ export const ConfirmActionModal: React.FC<{
           type="button"
           onClick={handleConfirm}
           disabled={submitting}
-          className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50 transition-colors cursor-pointer ${
+          className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50 transition-all cursor-pointer ${
             destructive
               ? 'bg-red-600 hover:bg-red-500'
-              : 'bg-indigo-600 hover:bg-indigo-500'
+              : 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] hover:brightness-110'
           }`}
         >
           {submitting ? 'جارٍ التنفيذ...' : confirmLabel}
@@ -2411,7 +2409,7 @@ export const InviteFriendToServerModal: React.FC<{
     <BaseModal title={`دعوة ${friend.displayName} إلى سيرفر`} onClose={onClose}>
       <div className="space-y-4">
         {activeServers.length === 0 ? (
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-sm text-slate-400">
             لست عضوًا في أي سيرفر حاليًا. أنشئ سيرفرًا أولًا لدعوة أصدقائك إليه.
           </p>
         ) : (
@@ -2419,7 +2417,7 @@ export const InviteFriendToServerModal: React.FC<{
             {activeServers.map((m) => (
               <div
                 key={m.serverId}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] p-3"
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#161420] p-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
@@ -2428,7 +2426,7 @@ export const InviteFriendToServerModal: React.FC<{
                   >
                     {m.serverName.charAt(0)}
                   </div>
-                  <span className="text-sm font-bold truncate">{m.serverName}</span>
+                  <span className="text-sm font-bold text-white truncate">{m.serverName}</span>
                 </div>
                 <button
                   type="button"
@@ -2445,7 +2443,7 @@ export const InviteFriendToServerModal: React.FC<{
                       setSendingServerId(null);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   <span>{sendingServerId === m.serverId ? 'جارٍ الإرسال...' : 'إرسال دعوة'}</span>
@@ -2455,7 +2453,7 @@ export const InviteFriendToServerModal: React.FC<{
           </div>
         )}
 
-        {error && <p className="text-xs font-medium text-red-500">{error}</p>}
+        {error && <p className="text-xs font-medium text-red-400">{error}</p>}
       </div>
     </BaseModal>
   );
@@ -2477,7 +2475,7 @@ export const RemoveMemberChoiceModal: React.FC<{
   return (
     <BaseModal title={`إدارة عضوية ${member.displayName}`} onClose={onClose}>
       <div className="space-y-4">
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="text-sm text-slate-300 leading-relaxed">
           اختر طريقة إزالة <strong>{member.displayName}</strong> من سيرفر <strong>{serverName}</strong>:
         </p>
 
@@ -2496,13 +2494,13 @@ export const RemoveMemberChoiceModal: React.FC<{
                     setSubmitting(null);
                   }
                 }}
-                className="w-full text-right rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
+                className="w-full text-right rounded-xl border border-[#7B61FF]/35 bg-[#7B61FF]/10 hover:bg-[#7B61FF]/20 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <div className="flex items-center gap-2 text-sm font-bold text-indigo-700 dark:text-indigo-300 mb-1">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#B3A4FF] mb-1">
                   <UserMinus className="h-4 w-4 shrink-0" />
                   <span>{submitting === 'full' ? 'جارٍ الطرد...' : 'طرد من السيرفر (Kick)'}</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-400 leading-relaxed">
                   يُزال العضو من السيرفر ومن قائمته، ويمكنه العودة لاحقًا فقط عبر رابط دعوة جديد.
                 </p>
               </button>
@@ -2521,11 +2519,11 @@ export const RemoveMemberChoiceModal: React.FC<{
                 }}
                 className="w-full text-right rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <div className="flex items-center gap-2 text-sm font-bold text-amber-700 dark:text-amber-300 mb-1">
+                <div className="flex items-center gap-2 text-sm font-bold text-amber-300 mb-1">
                   <UserMinus className="h-4 w-4 shrink-0" />
                   <span>{submitting === 'soft' ? 'جارٍ الإخراج...' : 'إخراج عادي (مع إبقاء السيرفر)'}</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-400 leading-relaxed">
                   يُزال العضو من السيرفر، لكن يبقى السيرفر ظاهرًا في قائمته ويستطيع إعادة الدخول بضغطة واحدة.
                 </p>
               </button>
@@ -2547,11 +2545,11 @@ export const RemoveMemberChoiceModal: React.FC<{
               }}
               className="w-full text-right rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/15 p-3.5 transition-colors disabled:opacity-50 cursor-pointer"
             >
-              <div className="flex items-center gap-2 text-sm font-bold text-red-600 dark:text-red-400 mb-1">
+              <div className="flex items-center gap-2 text-sm font-bold text-red-400 mb-1">
                 <Ban className="h-4 w-4 shrink-0" />
                 <span>{submitting === 'ban' ? 'جارٍ الحظر...' : 'حظر نهائي من السيرفر'}</span>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed">
                 يُمنع العضو من الدخول إلى السيرفر نهائيًا (حتى عبر روابط الدعوة)، ويختفي السيرفر من قائمته.
               </p>
             </button>
@@ -2563,7 +2561,7 @@ export const RemoveMemberChoiceModal: React.FC<{
             type="button"
             onClick={onClose}
             disabled={submitting !== null}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
+            className="rounded-xl px-4 py-2 text-sm font-medium text-slate-300 hover:bg-[#222030] cursor-pointer"
           >
             إلغاء
           </button>
@@ -2586,7 +2584,7 @@ export const BannedMembersModal: React.FC<{
     <BaseModal title={`المحظورون في ${serverName}`} onClose={onClose}>
       <div className="space-y-3">
         {bans.length === 0 ? (
-          <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="py-8 text-center text-sm text-slate-400">
             لا يوجد أعضاء محظورون حاليًا.
           </div>
         ) : (
@@ -2594,13 +2592,13 @@ export const BannedMembersModal: React.FC<{
             {bans.map((ban) => (
               <div
                 key={ban.uid}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#161420] px-3.5 py-2.5"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <ShieldBan className="h-4 w-4 text-red-500 shrink-0" />
+                  <ShieldBan className="h-4 w-4 text-red-400 shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold truncate">{ban.displayName}</p>
-                    <p className="text-[11px] font-mono text-slate-500 truncate">{ban.uid}</p>
+                    <p className="text-xs font-bold text-white truncate">{ban.displayName}</p>
+                    <p className="text-[11px] font-mono text-slate-400 truncate">{ban.uid}</p>
                   </div>
                 </div>
                 <button
@@ -2614,7 +2612,7 @@ export const BannedMembersModal: React.FC<{
                       setUnbanningUid(null);
                     }
                   }}
-                  className="rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="rounded-lg border border-white/10 bg-[#222030] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-[#29273A] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {unbanningUid === ban.uid ? 'جارٍ الرفع...' : 'رفع الحظر'}
                 </button>

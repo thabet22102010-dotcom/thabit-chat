@@ -211,7 +211,7 @@ import { usePrivateCall } from './hooks/usePrivateCall';
 import { AuthScreen } from './components/AuthScreen';
 import { Avatar } from './components/Avatar';
 import { DirectMessagePane, FriendsSidebar } from './components/FriendsView';
-import { HomeScreen } from './components/HomeScreen';
+import { HomeScreen, type HomePartyMember } from './components/HomeScreen';
 import {
   BannedMembersModal,
   ChangeNumericIdModal,
@@ -375,7 +375,7 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
         onOpenContextMenu({ clientX: e.clientX, clientY: e.clientY });
       }}
       {...longPress}
-      className="group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 hover:bg-slate-200 dark:hover:bg-white/[0.06] transition-colors"
+      className="group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 hover:bg-[#1D1B2A] transition-colors"
     >
       <button
         type="button"
@@ -385,26 +385,26 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
         <Avatar src={member.photoURL} name={member.displayName} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold truncate text-slate-900 dark:text-slate-100">
+            <span className="text-xs font-semibold truncate text-white">
               {member.displayName}
             </span>
             {member.role === 'owner' && (
-              <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-label="مالك السيرفر" />
+              <Crown className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="مالك السيرفر" />
             )}
             {member.role === 'vip' && (
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-violet-500" aria-label="رتبة VIP" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B3A4FF]" aria-label="رتبة VIP" />
             )}
             {isMutedByOwner && (
-              <MicOff className="h-3 w-3 shrink-0 text-red-500" aria-label="المايك مكتوم" />
+              <MicOff className="h-3 w-3 shrink-0 text-red-400" aria-label="المايك مكتوم" />
             )}
             {isDeafenedByOwner && (
               <HeadphoneOff
-                className="h-3 w-3 shrink-0 text-red-500"
+                className="h-3 w-3 shrink-0 text-red-400"
                 aria-label="الصوت معزول"
               />
             )}
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1.5">
+          <p className="text-[11px] text-slate-400 truncate flex items-center gap-1.5">
             <span>
               {member.role === 'owner'
                 ? 'مالك السيرفر'
@@ -419,7 +419,7 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
                 : 'عضو'}
             </span>
             {member.uid !== currentUid && localVol !== 100 && (
-              <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+              <span className="font-mono text-[10px] text-[#38E8C6]">
                 ({localVol}%)
               </span>
             )}
@@ -434,7 +434,7 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
             title="إدارة العضو والصوت"
             aria-label={`إدارة ${member.displayName}`}
             onClick={onSelect}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-indigo-500/15 hover:text-indigo-500 transition-colors cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-[#7B61FF]/15 hover:text-[#B3A4FF] transition-colors cursor-pointer"
           >
             <Sliders className="h-3.5 w-3.5" />
           </button>
@@ -446,8 +446,8 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
               onClick={onToggleServerMute}
               className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                 isMutedByOwner
-                  ? 'bg-red-500/15 text-red-500'
-                  : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-800 dark:hover:text-white'
+                  ? 'bg-red-500/15 text-red-400'
+                  : 'text-slate-400 hover:bg-[#222030] hover:text-white'
               }`}
             >
               {isMutedByOwner ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -459,7 +459,7 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
               title={`إزالة أو حظر ${member.displayName}`}
               aria-label={`إزالة أو حظر ${member.displayName}`}
               onClick={onOpenRemove}
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-500 transition-colors cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-400 transition-colors cursor-pointer"
             >
               <UserMinus className="h-3.5 w-3.5" />
             </button>
@@ -472,7 +472,7 @@ const MemberRowItem: React.FC<MemberRowItemProps> = ({
             title="التحكم في مستوى الصوت"
             aria-label={`مستوى صوت ${member.displayName}`}
             onClick={onSelect}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-indigo-500/15 hover:text-indigo-500 transition-all cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-[#7B61FF]/15 hover:text-[#B3A4FF] transition-all cursor-pointer"
           >
             <Sliders className="h-3.5 w-3.5" />
           </button>
@@ -514,7 +514,7 @@ const ChannelMessageItem: React.FC<ChannelMessageItemProps> = ({
   });
 
   return (
-    <article className="group flex items-start justify-between gap-3 rounded-xl px-2.5 py-2 -mx-2.5 hover:bg-slate-100/80 dark:hover:bg-white/[0.04] transition-colors">
+    <article className="group flex items-start justify-between gap-3 rounded-xl px-2.5 py-2 -mx-2.5 hover:bg-[#1D1B2A]/80 transition-colors">
       <div className="flex items-start gap-3 min-w-0 flex-1">
         <button
           type="button"
@@ -544,32 +544,32 @@ const ChannelMessageItem: React.FC<ChannelMessageItemProps> = ({
                 e.preventDefault();
                 onOpenContextMenu({ clientX: e.clientX, clientY: e.clientY });
               }}
-              className="text-sm font-bold text-slate-900 dark:text-white hover:underline cursor-pointer"
+              className="text-sm font-bold text-white hover:underline cursor-pointer"
             >
               {msg.senderName}
             </button>
             {msg.isBot && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#7B61FF]/20 border border-[#7B61FF]/35 px-1.5 py-0.5 text-[10px] font-bold text-[#B3A4FF]">
                 <Bot className="h-3 w-3" />
                 <span>بوت الموسيقى</span>
               </span>
             )}
             {isSenderOwner && !msg.isBot && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-400">
                 <Crown className="h-3 w-3" />
                 <span>المالك</span>
               </span>
             )}
             {!isSenderOwner && isSenderVip && !msg.isBot && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-300">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#7B61FF]/20 border border-[#7B61FF]/35 px-1.5 py-0.5 text-[10px] font-bold text-[#B3A4FF]">
                 <Sparkles className="h-3 w-3" />
                 <span>VIP</span>
               </span>
             )}
-            <span aria-hidden="true" className="text-slate-300 dark:text-white/20 text-xs">
+            <span aria-hidden="true" className="text-white/20 text-xs">
               ·
             </span>
-            <time className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <time className="text-[11px] font-mono tabular-nums text-slate-400">
               {formatTime(msg.createdAt)}
             </time>
           </div>
@@ -583,17 +583,17 @@ const ChannelMessageItem: React.FC<ChannelMessageItemProps> = ({
             />
           )}
           {msg.mediaLinkUrl && (
-            <div className="max-w-md rounded-xl border border-indigo-500/25 bg-slate-100 dark:bg-[#101521] p-3 space-y-2">
+            <div className="max-w-md rounded-xl border border-[#7B61FF]/30 bg-[#1B1928] p-3 space-y-2 shadow-[0_8px_20px_rgba(0,0,0,0.25)]">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#6B7BFF] to-[#A855F7] text-white">
                     <Link2 className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    <p className="text-xs font-bold text-white truncate">
                       {msg.mediaLinkTitle || 'رابط وسائط'}
                     </p>
-                    <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+                    <p className="text-[11px] font-mono text-slate-400 truncate" dir="ltr">
                       {msg.mediaLinkUrl}
                     </p>
                   </div>
@@ -603,7 +603,7 @@ const ChannelMessageItem: React.FC<ChannelMessageItemProps> = ({
                 <button
                   type="button"
                   onClick={onPlayBotLink}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:brightness-110 shadow-[0_4px_12px_rgba(94,92,230,0.3)] cursor-pointer"
                 >
                   <Play className="h-3 w-3" />
                   <span>تشغيل في البوت</span>
@@ -612,7 +612,7 @@ const ChannelMessageItem: React.FC<ChannelMessageItemProps> = ({
                   href={msg.mediaLinkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/10"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#222030] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-[#29273A]"
                 >
                   <ExternalLink className="h-3 w-3" />
                   <span>فتح الرابط</span>
@@ -621,14 +621,14 @@ const ChannelMessageItem: React.FC<ChannelMessageItemProps> = ({
             </div>
           )}
           {msg.memeUrl && (
-            <div className="max-w-xs rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#0B0E14]">
+            <div className="max-w-xs rounded-xl overflow-hidden border border-white/10 bg-[#1B1928]">
               <img
                 src={msg.memeUrl}
                 alt={msg.memeTitle || 'ميم'}
                 className="w-full max-h-64 object-contain"
               />
               {msg.memeTitle && (
-                <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-400">
                   {msg.memeTitle}
                 </p>
               )}
@@ -638,7 +638,7 @@ const ChannelMessageItem: React.FC<ChannelMessageItemProps> = ({
             <button
               type="button"
               onClick={() => playAudioDataUrl(msg.soundUrl!)}
-              className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#38E8C6]/30 bg-[#38E8C6]/15 px-3 py-2 text-xs font-semibold text-[#38E8C6] hover:bg-[#38E8C6]/25 cursor-pointer"
             >
               <Volume2 className="h-4 w-4 shrink-0" />
               <span>{msg.soundTitle || 'مقطع صوتي'}</span>
@@ -658,7 +658,7 @@ const ChannelMessageItem: React.FC<ChannelMessageItemProps> = ({
           title="حذف الرسالة"
           aria-label="حذف الرسالة"
           onClick={onDelete}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-500 transition-all cursor-pointer"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-400 transition-all cursor-pointer"
         >
           <Trash2 className="h-4 w-4" />
         </button>
@@ -722,6 +722,7 @@ export default function App() {
   const [serverSounds, setServerSounds] = useState<SoundClip[]>([]);
 
   // Presence & Server Active Counts
+  const [myPresence, setMyPresence] = useState<UserPresence | null>(null);
   const [friendPresenceMap, setFriendPresenceMap] = useState<Record<string, UserPresence>>({});
   const [serverActiveCounts, setServerActiveCounts] = useState<Record<string, number>>({});
   const [presenceTick, setPresenceTick] = useState(() => Date.now());
@@ -1004,6 +1005,7 @@ export default function App() {
         setAppSettings(DEFAULT_APP_SETTINGS);
         setBlocks([]);
         setBlockedServers([]);
+        setMyPresence(null);
         setFriendPresenceMap({});
         setServerActiveCounts({});
         setMemberVolumes({});
@@ -1535,28 +1537,53 @@ export default function App() {
     };
   }, [authReady, user, notify]);
 
-  // Maintain user online presence heartbeat (only marks offline on unmount/signout/pagehide)
+  // Maintain user online presence heartbeat + real-time active hours counter
   useEffect(() => {
     if (!authReady || !user) return;
+    let lastCreditedAt = Date.now();
     const currentServer =
       viewModeRef.current === 'servers' ? selectedServerIdRef.current || undefined : undefined;
     setUserPresence({ uid: user.uid, online: true, activeServerId: currentServer });
+
+    const unsubMyPresence = onSnapshot(
+      doc(db, 'presence', user.uid),
+      (snap) => {
+        if (snap.exists()) {
+          setMyPresence(snap.data() as UserPresence);
+        }
+      },
+      () => {}
+    );
+
     const interval = window.setInterval(() => {
+      const now = Date.now();
       if (document.visibilityState !== 'hidden') {
+        const elapsedMin = Math.floor((now - lastCreditedAt) / 60_000);
+        if (elapsedMin > 0) {
+          lastCreditedAt += elapsedMin * 60_000;
+        }
         setUserPresence({
           uid: user.uid,
           online: true,
           activeServerId:
             viewModeRef.current === 'servers' ? selectedServerIdRef.current || undefined : undefined,
+          addMinutes: elapsedMin > 0 ? elapsedMin : undefined,
         });
+      } else {
+        lastCreditedAt = now;
       }
-      setPresenceTick(Date.now());
+      setPresenceTick(now);
     }, 45_000);
 
     const onVisibility = () => {
+      const now = Date.now();
+      const visible = document.visibilityState !== 'hidden';
+      if (visible) {
+        lastCreditedAt = now;
+      }
       setUserPresence({
         uid: user.uid,
-        online: document.visibilityState !== 'hidden',
+        online: visible,
         activeServerId:
           viewModeRef.current === 'servers' ? selectedServerIdRef.current || undefined : undefined,
       });
@@ -1567,6 +1594,7 @@ export default function App() {
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
     return () => {
+      unsubMyPresence();
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
@@ -3491,10 +3519,10 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B0E14] text-slate-500 dark:text-slate-400">
+      <div className="min-h-screen flex items-center justify-center bg-[#12111A] text-slate-300">
         <div className="text-center space-y-3">
-          <div className="mx-auto h-10 w-10 rounded-xl bg-indigo-600/20 flex items-center justify-center overflow-hidden">
-            <img src="/app-icon.png?v=2" alt={appDisplayName} className="h-10 w-10 object-cover" />
+          <div className="mx-auto h-11 w-11 rounded-xl bg-gradient-to-br from-[#6B7BFF] to-[#A855F7] p-[2px] flex items-center justify-center overflow-hidden shadow-[0_6px_16px_rgba(123,97,255,0.35)]">
+            <img src="/app-icon.png?v=2" alt={appDisplayName} className="h-full w-full rounded-[10px] object-cover" />
           </div>
           <p className="text-sm font-medium">جارٍ تجهيز {appDisplayName}...</p>
         </div>
@@ -3523,19 +3551,19 @@ export default function App() {
     return (
       <div
         dir="rtl"
-        className="min-h-screen flex items-center justify-center p-4 bg-slate-50 dark:bg-[#0B0E14] text-slate-800 dark:text-slate-200"
+        className="min-h-screen flex items-center justify-center p-4 bg-[#12111A] text-slate-100"
       >
-        <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-6 text-center space-y-4 shadow-xl">
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-indigo-600/15 flex items-center justify-center overflow-hidden">
-            <img src="/app-icon.png?v=2" alt={appDisplayName} className="h-12 w-12 object-cover" />
+        <div className="w-full max-w-sm rounded-2xl border border-white/[0.08] bg-[#1B1928] p-6 text-center space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.6)]">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-gradient-to-br from-[#6B7BFF] to-[#A855F7] p-[2px] flex items-center justify-center overflow-hidden shadow-[0_6px_16px_rgba(123,97,255,0.35)]">
+            <img src="/app-icon.png?v=2" alt={appDisplayName} className="h-full w-full rounded-[14px] object-cover" />
           </div>
           {profileSyncError ? (
             <>
               <div className="space-y-1.5">
-                <h2 className="font-display text-base font-bold text-rose-600 dark:text-rose-400">
+                <h2 className="font-display text-base font-bold text-rose-400">
                   تعذّر حفظ معرّف الحساب
                 </h2>
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="text-xs leading-relaxed text-slate-300">
                   {profileSyncError}
                 </p>
               </div>
@@ -3566,7 +3594,7 @@ export default function App() {
                       );
                     }
                   }}
-                  className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+                  className="w-full rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] hover:brightness-110 text-white py-2.5 text-sm font-semibold shadow-[0_6px_18px_rgba(94,92,230,0.3)] transition-all cursor-pointer"
                 >
                   إعادة المحاولة
                 </button>
@@ -3575,7 +3603,7 @@ export default function App() {
                   onClick={() => {
                     handleSignOut().catch(() => {});
                   }}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                  className="w-full rounded-xl border border-white/10 bg-[#222030] py-2 text-xs font-semibold text-slate-300 hover:bg-[#29273A] transition-colors cursor-pointer"
                 >
                   تسجيل الخروج
                 </button>
@@ -3583,9 +3611,9 @@ export default function App() {
             </>
           ) : (
             <div className="space-y-2">
-              <div className="mx-auto h-6 w-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
-              <p className="text-sm font-semibold">جارٍ تجهيز حسابك وحفظ المعرّف...</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="mx-auto h-6 w-6 rounded-full border-2 border-[#7B61FF] border-t-transparent animate-spin" />
+              <p className="text-sm font-semibold text-white">جارٍ تجهيز حسابك وحفظ المعرّف...</p>
+              <p className="text-xs text-slate-400">
                 يتم الآن إنشاء معرّفك الفريد المكوّن من 10 أرقام وتوثيقه في قاعدة البيانات.
               </p>
             </div>
@@ -3647,16 +3675,16 @@ export default function App() {
 
   // Solid Opaque Navigation Columns (eliminates transparent overlap bugs completely)
   const NavigationColumns = (
-    <div className="flex h-full bg-slate-200 dark:bg-[#080B10]">
+    <div className="flex h-full bg-[#14121D]">
       {/* Column 1 (Rightmost in RTL): Server Rail */}
       <aside
         aria-label="قائمة السيرفرات"
-        className="w-[72px] shrink-0 flex flex-col items-center py-3 gap-2.5 bg-slate-200 dark:bg-[#080B10] border-l border-slate-300 dark:border-white/[0.06] overflow-y-auto"
+        className="w-[72px] shrink-0 flex flex-col items-center py-3 gap-2.5 bg-[#14121D] border-l border-white/[0.06] overflow-y-auto"
       >
         {/* Home Screen Button */}
         <div className="relative flex items-center justify-center w-full">
           {viewMode === 'home' && (
-            <span aria-hidden="true" className="absolute right-0 h-8 w-1 rounded-l-full bg-indigo-500" />
+            <span aria-hidden="true" className="absolute right-0 h-8 w-1 rounded-l-full bg-[#7B61FF]" />
           )}
           <button
             type="button"
@@ -3665,8 +3693,8 @@ export default function App() {
             onClick={() => switchViewMode('home')}
             className={`relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden transition-all cursor-pointer ${
               viewMode === 'home'
-                ? 'rounded-xl ring-2 ring-indigo-500 bg-[#080B10]'
-                : 'rounded-2xl bg-[#080B10] border border-slate-200 dark:border-white/10 hover:rounded-xl hover:ring-2 hover:ring-indigo-500/70'
+                ? 'rounded-xl ring-2 ring-[#7B61FF] bg-[#14121D] shadow-[0_6px_16px_rgba(123,97,255,0.35)]'
+                : 'rounded-2xl bg-[#222030] border border-white/[0.08] hover:rounded-xl hover:ring-2 hover:ring-[#7B61FF]/70'
             }`}
           >
             <img
@@ -3680,7 +3708,7 @@ export default function App() {
         {/* Prominent Settings Button */}
         <div className="relative flex items-center justify-center w-full">
           {viewMode === 'settings' && (
-            <span aria-hidden="true" className="absolute right-0 h-8 w-1 rounded-l-full bg-indigo-500" />
+            <span aria-hidden="true" className="absolute right-0 h-8 w-1 rounded-l-full bg-[#7B61FF]" />
           )}
           <button
             type="button"
@@ -3689,8 +3717,8 @@ export default function App() {
             onClick={() => switchViewMode('settings')}
             className={`relative flex h-12 w-12 shrink-0 items-center justify-center transition-all cursor-pointer ${
               viewMode === 'settings'
-                ? 'rounded-xl bg-indigo-600 text-white'
-                : 'rounded-2xl bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 hover:rounded-xl hover:bg-indigo-600 hover:text-white'
+                ? 'rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-[0_6px_18px_rgba(94,92,230,0.3)]'
+                : 'rounded-2xl bg-[#222030] text-slate-200 border border-white/[0.08] hover:rounded-xl hover:bg-[#7B61FF] hover:text-white'
             }`}
           >
             <Settings className="h-5 w-5" />
@@ -3700,7 +3728,7 @@ export default function App() {
         {/* Friends & Direct Messages Button */}
         <div className="relative flex items-center justify-center w-full">
           {viewMode === 'friends' && (
-            <span aria-hidden="true" className="absolute right-0 h-8 w-1 rounded-l-full bg-indigo-500" />
+            <span aria-hidden="true" className="absolute right-0 h-8 w-1 rounded-l-full bg-[#7B61FF]" />
           )}
           <button
             type="button"
@@ -3709,13 +3737,13 @@ export default function App() {
             onClick={() => switchViewMode('friends')}
             className={`relative flex h-12 w-12 shrink-0 items-center justify-center transition-all cursor-pointer ${
               viewMode === 'friends'
-                ? 'rounded-xl bg-indigo-600 text-white'
-                : 'rounded-2xl bg-white dark:bg-[#161B26] text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-white/10 hover:rounded-xl hover:bg-indigo-600 hover:text-white'
+                ? 'rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-[0_6px_18px_rgba(94,92,230,0.3)]'
+                : 'rounded-2xl bg-[#222030] text-[#B3A4FF] border border-white/[0.08] hover:rounded-xl hover:bg-[#7B61FF] hover:text-white'
             }`}
           >
             <Users className="h-5 w-5" />
             {friendsBadgeCount > 0 && (
-              <span className="absolute -top-1 -left-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-slate-200 dark:ring-[#080B10]">
+              <span className="absolute -top-1 -left-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-[#14121D]">
                 {friendsBadgeCount > 99 ? '99+' : friendsBadgeCount}
               </span>
             )}
@@ -3730,7 +3758,7 @@ export default function App() {
             setMobileNavOpen(false);
             setShowCreateServer(true);
           }}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#161B26] text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/10 hover:rounded-xl hover:bg-emerald-600 hover:text-white dark:hover:bg-emerald-600 dark:hover:text-white transition-all cursor-pointer"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#222030] text-[#38E8C6] border border-white/[0.08] hover:rounded-xl hover:bg-[#38E8C6] hover:text-[#111018] transition-all cursor-pointer"
         >
           <Plus className="h-5 w-5" />
         </button>
@@ -3743,12 +3771,12 @@ export default function App() {
             setMobileNavOpen(false);
             setShowJoinModal(true);
           }}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-[#161B26] text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-white/10 hover:rounded-xl hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-600 dark:hover:text-white transition-all cursor-pointer"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#222030] text-[#B3A4FF] border border-white/[0.08] hover:rounded-xl hover:bg-[#7B61FF] hover:text-white transition-all cursor-pointer"
         >
           <Link2 className="h-5 w-5" />
         </button>
 
-        <div className="w-8 h-px bg-slate-300 dark:bg-white/10 my-1 shrink-0" />
+        <div className="w-8 h-px bg-white/10 my-1 shrink-0" />
 
         <div className="flex-1 flex flex-col items-center gap-2.5 w-full px-2">
           {visibleMemberships.map((m) => {
@@ -3761,7 +3789,7 @@ export default function App() {
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute right-0 h-8 w-1 rounded-l-full bg-indigo-500"
+                    className="absolute right-0 h-8 w-1 rounded-l-full bg-[#7B61FF]"
                   />
                 )}
                 <button
@@ -3780,7 +3808,7 @@ export default function App() {
                   style={{ backgroundColor: m.serverIconColor }}
                   className={`relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden text-base font-bold text-white transition-all cursor-pointer ${
                     active
-                      ? 'rounded-xl ring-2 ring-indigo-400 ring-offset-2 ring-offset-slate-200 dark:ring-offset-[#080B10]'
+                      ? 'rounded-xl ring-2 ring-[#7B61FF] ring-offset-2 ring-offset-[#14121D]'
                       : 'rounded-2xl opacity-90 hover:opacity-100 hover:rounded-xl'
                   } ${m.kicked ? 'opacity-60 grayscale-[35%]' : ''}`}
                 >
@@ -3791,17 +3819,17 @@ export default function App() {
                   )}
                 </button>
                 {m.kicked ? (
-                  <span className="pointer-events-none absolute -bottom-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-white ring-2 ring-slate-200 dark:ring-[#080B10]">
+                  <span className="pointer-events-none absolute -bottom-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-white ring-2 ring-[#14121D]">
                     <RotateCcw className="h-3 w-3" />
                   </span>
                 ) : unreadCount > 0 ? (
-                  <span className="pointer-events-none absolute -top-1 left-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-slate-200 dark:ring-[#080B10]">
+                  <span className="pointer-events-none absolute -top-1 left-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-[#14121D]">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 ) : activeSrvCount > 0 ? (
                   <span
                     title={`${activeSrvCount} متصل الآن`}
-                    className="pointer-events-none absolute -top-1 left-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-slate-200 dark:ring-[#080B10]"
+                    className="pointer-events-none absolute -top-1 left-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#38E8C6] ring-2 ring-[#14121D]"
                   />
                 ) : null}
               </div>
@@ -3814,7 +3842,7 @@ export default function App() {
           onClick={() => setIsDark((d) => !d)}
           title={isDark ? 'الوضع الفاتح' : 'الوضع المظلم'}
           aria-label={isDark ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع المظلم'}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#222030] text-slate-300 hover:bg-[#29273A] hover:text-white transition-colors cursor-pointer"
         >
           {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
@@ -3829,42 +3857,42 @@ export default function App() {
             ? 'الأصدقاء والرسائل'
             : 'القنوات'
         }
-        className="w-64 shrink-0 flex flex-col bg-slate-100 dark:bg-[#11151E] border-l border-slate-200 dark:border-white/[0.06]"
+        className="w-64 shrink-0 flex flex-col bg-[#161420] border-l border-white/[0.06]"
       >
         {viewMode === 'settings' ? (
-          <div className="flex-1 flex flex-col min-h-0 bg-slate-100 dark:bg-[#11151E]">
-            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-white/[0.06] shrink-0">
+          <div className="flex-1 flex flex-col min-h-0 bg-[#161420]">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-white/[0.06] shrink-0">
               <div className="flex items-center gap-2">
-                <Settings className="h-4 w-4 text-indigo-500" />
-                <span className="font-display text-sm font-bold">إعدادات {appDisplayName}</span>
+                <Settings className="h-4 w-4 text-[#B3A4FF]" />
+                <span className="font-display text-sm font-bold text-white">إعدادات {appDisplayName}</span>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-              <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-3 space-y-1">
-                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-white/[0.08] bg-[#1B1928] p-3 space-y-1">
+                <p className="text-[11px] font-semibold text-slate-400">
                   آي دي حسابك (10 أرقام)
                 </p>
-                <p className="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400" dir="ltr">
+                <p className="text-sm font-mono font-bold text-[#B3A4FF]" dir="ltr">
                   {userProfile.numericId}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-3 space-y-2 text-xs">
+              <div className="rounded-xl border border-white/[0.08] bg-[#1B1928] p-3 space-y-2 text-xs text-slate-200">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">الميمز المحفوظة</span>
+                  <span className="text-slate-400">الميمز المحفوظة</span>
                   <span className="font-mono font-bold">
                     {userMemes.length}/{VALIDATION_LIMITS.MAX_USER_MEMES}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">المقاطع الصوتية</span>
+                  <span className="text-slate-400">المقاطع الصوتية</span>
                   <span className="font-mono font-bold">
                     {userSounds.length}/{VALIDATION_LIMITS.MAX_USER_SOUNDS}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">قائمة الحظر</span>
+                  <span className="text-slate-400">قائمة الحظر</span>
                   <span className="font-mono font-bold">{blocks.length}</span>
                 </div>
               </div>
@@ -3872,7 +3900,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => switchViewMode('servers')}
-                className="w-full rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition-colors cursor-pointer"
+                className="w-full rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3.5 py-2.5 text-xs font-bold text-white hover:brightness-110 shadow-[0_6px_18px_rgba(94,92,230,0.3)] transition-all cursor-pointer"
               >
                 العودة إلى السيرفرات
               </button>
@@ -3880,7 +3908,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => switchViewMode('friends')}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3.5 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="w-full rounded-xl border border-white/[0.08] bg-[#222030] px-3.5 py-2.5 text-xs font-bold text-slate-200 hover:bg-[#29273A] transition-colors cursor-pointer"
               >
                 فتح الأصدقاء والدردشات الخاصة
               </button>
@@ -3960,38 +3988,38 @@ export default function App() {
             onNotifyToast={notify}
           />
         ) : viewMode === 'home' ? (
-          <div className="flex-1 flex flex-col min-h-0 bg-slate-100 dark:bg-[#11151E]">
-            <div className="h-14 px-4 flex items-center gap-2 border-b border-slate-200 dark:border-white/[0.06] shrink-0">
-              <Home className="h-4 w-4 text-indigo-500" />
-              <span className="font-display text-sm font-bold">{appDisplayName}</span>
+          <div className="flex-1 flex flex-col min-h-0 bg-[#161420]">
+            <div className="h-14 px-4 flex items-center gap-2 border-b border-white/[0.06] shrink-0">
+              <Home className="h-4 w-4 text-[#B3A4FF]" />
+              <span className="font-display text-sm font-bold text-white">{appDisplayName}</span>
             </div>
             <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs">
-              <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-3 space-y-1.5">
-                <p className="font-bold text-slate-900 dark:text-white">ملخص سريع</p>
-                <div className="flex justify-between text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-white/[0.08] bg-[#1B1928] p-3 space-y-1.5 text-slate-200">
+                <p className="font-bold text-white">ملخص سريع</p>
+                <div className="flex justify-between text-slate-400">
                   <span>السيرفرات</span>
-                  <span className="font-mono font-bold">{visibleMemberships.length}</span>
+                  <span className="font-mono font-bold text-white">{visibleMemberships.length}</span>
                 </div>
-                <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                <div className="flex justify-between text-[#38E8C6]">
                   <span>أصدقاء متصلون</span>
                   <span className="font-mono font-bold">{onlineFriendUids.size}</span>
                 </div>
-                <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between text-slate-400">
                   <span>كل الأصدقاء</span>
-                  <span className="font-mono font-bold">{friends.length}</span>
+                  <span className="font-mono font-bold text-white">{friends.length}</span>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => switchViewMode('friends')}
-                className="w-full rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 cursor-pointer"
+                className="w-full rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3.5 py-2.5 text-xs font-bold text-white hover:brightness-110 shadow-[0_6px_18px_rgba(94,92,230,0.3)] cursor-pointer"
               >
                 الأصدقاء والرسائل الخاصة
               </button>
               <button
                 type="button"
                 onClick={() => switchViewMode('settings')}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-3.5 py-2.5 text-xs font-bold hover:bg-slate-200/70 dark:hover:bg-white/10 cursor-pointer"
+                className="w-full rounded-xl border border-white/[0.08] bg-[#222030] px-3.5 py-2.5 text-xs font-bold text-slate-200 hover:bg-[#29273A] cursor-pointer"
               >
                 الإعدادات والصوت والحظر
               </button>
@@ -4000,7 +4028,7 @@ export default function App() {
         ) : activeServer ? (
           <>
             {activeServer.coverImage && (
-              <div className="relative h-24 w-full shrink-0 overflow-hidden border-b border-slate-200 dark:border-white/[0.06] bg-slate-900">
+              <div className="relative h-24 w-full shrink-0 overflow-hidden border-b border-white/[0.06] bg-[#12111A]">
                 <img
                   src={activeServer.coverImage}
                   alt={activeServer.name}
@@ -4009,16 +4037,16 @@ export default function App() {
               </div>
             )}
 
-            <div className="h-14 px-4 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-white/[0.06] shrink-0">
+            <div className="h-14 px-4 flex items-center justify-between gap-2 border-b border-white/[0.06] shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-display text-sm font-bold truncate text-slate-900 dark:text-white">
+                <span className="font-display text-sm font-bold truncate text-white">
                   {activeServer.name}
                 </span>
                 {isServerOwner && (
-                  <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-label="أنت مالك السيرفر" />
+                  <Crown className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="أنت مالك السيرفر" />
                 )}
                 {isServerVip && (
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-violet-500" aria-label="أنت عضو VIP" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B3A4FF]" aria-label="أنت عضو VIP" />
                 )}
               </div>
               <div className="flex items-center gap-1 shrink-0">
@@ -4030,7 +4058,7 @@ export default function App() {
                     setMobileNavOpen(false);
                     setShowServerSettings(true);
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-[#222030] hover:text-white transition-colors cursor-pointer"
                 >
                   <Settings className="h-4 w-4" />
                 </button>
@@ -4051,8 +4079,8 @@ export default function App() {
                   }}
                   className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                     isActiveServerMuted
-                      ? 'text-amber-500 bg-amber-500/10'
-                      : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+                      ? 'text-amber-400 bg-amber-500/15'
+                      : 'text-slate-400 hover:bg-[#222030] hover:text-white'
                   }`}
                 >
                   {isActiveServerMuted ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
@@ -4065,7 +4093,7 @@ export default function App() {
                     setMobileNavOpen(false);
                     setShowInviteModal(true);
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 transition-colors cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-[#B3A4FF] hover:bg-[#7B61FF]/15 transition-colors cursor-pointer"
                 >
                   <UserPlus className="h-4 w-4" />
                 </button>
@@ -4076,7 +4104,7 @@ export default function App() {
               {/* Text Channels Section */}
               <div>
                 <div className="px-1.5 pb-1.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-slate-400">
                     القنوات النصية
                   </span>
                   {canManageChannels && (
@@ -4088,7 +4116,7 @@ export default function App() {
                         setCreateChannelDefaultType('text');
                         setShowCreateChannel(true);
                       }}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-[#222030] hover:text-white transition-colors cursor-pointer"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -4105,8 +4133,8 @@ export default function App() {
                         key={ch.id}
                         className={`group flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 transition-colors ${
                           isSelected
-                            ? 'bg-indigo-600/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-white font-semibold'
-                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-slate-200'
+                            ? 'bg-[#7B61FF]/20 border border-[#7B61FF]/35 text-white font-semibold'
+                            : 'text-slate-400 hover:bg-[#1D1B2A] hover:text-slate-200 border border-transparent'
                         }`}
                       >
                         <button
@@ -4119,9 +4147,9 @@ export default function App() {
                         >
                           <span className="flex items-center gap-2 min-w-0">
                             {vis === 'hidden' ? (
-                              <EyeOff className="h-3.5 w-3.5 shrink-0 text-violet-500" />
+                              <EyeOff className="h-3.5 w-3.5 shrink-0 text-[#B3A4FF]" />
                             ) : vis === 'private' ? (
-                              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                             ) : (
                               <Hash className="h-4 w-4 shrink-0 opacity-75" />
                             )}
@@ -4142,7 +4170,7 @@ export default function App() {
                               setMobileNavOpen(false);
                               setChannelPrivacyTarget(ch);
                             }}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-indigo-500/15 hover:text-indigo-500 transition-all cursor-pointer"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-[#7B61FF]/15 hover:text-[#B3A4FF] transition-all cursor-pointer"
                           >
                             <Sliders className="h-3.5 w-3.5" />
                           </button>
@@ -4166,7 +4194,7 @@ export default function App() {
                                 },
                               })
                             }
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-500 transition-all cursor-pointer"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-400 transition-all cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -4180,7 +4208,7 @@ export default function App() {
               {/* Voice Channels Section */}
               <div>
                 <div className="px-1.5 pb-1.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-slate-400">
                     القنوات الصوتية
                   </span>
                   {canManageChannels && (
@@ -4192,7 +4220,7 @@ export default function App() {
                         setCreateChannelDefaultType('voice');
                         setShowCreateChannel(true);
                       }}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-[#222030] hover:text-white transition-colors cursor-pointer"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -4207,13 +4235,13 @@ export default function App() {
                         setCreateChannelDefaultType('voice');
                         setShowCreateChannel(true);
                       }}
-                      className="w-full rounded-xl border border-dashed border-slate-300 dark:border-white/10 px-3 py-2 text-xs text-slate-500 dark:text-slate-400 hover:border-indigo-500/40 hover:text-indigo-500 transition-colors text-right flex items-center gap-2 cursor-pointer"
+                      className="w-full rounded-xl border border-dashed border-white/15 px-3 py-2 text-xs text-slate-400 hover:border-[#7B61FF]/50 hover:text-[#B3A4FF] transition-colors text-right flex items-center gap-2 cursor-pointer"
                     >
                       <Headphones className="h-3.5 w-3.5 shrink-0" />
                       <span>إضافة قناة صوتية</span>
                     </button>
                   ) : (
-                    <p className="px-2 py-1.5 text-xs text-slate-400 dark:text-slate-500">
+                    <p className="px-2 py-1.5 text-xs text-slate-500">
                       لا توجد قنوات صوتية
                     </p>
                   )
@@ -4236,8 +4264,8 @@ export default function App() {
                           <div
                             className={`group flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 transition-colors ${
                               isJoinedHere
-                                ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold'
-                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-slate-200'
+                                ? 'bg-[#38E8C6]/15 border border-[#38E8C6]/30 text-[#38E8C6] font-semibold'
+                                : 'text-slate-400 hover:bg-[#1D1B2A] hover:text-slate-200 border border-transparent'
                             }`}
                           >
                             <button
@@ -4293,9 +4321,9 @@ export default function App() {
                             >
                               <span className="flex items-center gap-2 min-w-0">
                                 {vis === 'hidden' ? (
-                                  <EyeOff className="h-3.5 w-3.5 shrink-0 text-violet-500" />
+                                  <EyeOff className="h-3.5 w-3.5 shrink-0 text-[#B3A4FF]" />
                                 ) : vis === 'private' ? (
-                                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                                 ) : (
                                   <Headphones className="h-4 w-4 shrink-0 opacity-85" />
                                 )}
@@ -4320,7 +4348,7 @@ export default function App() {
                                     setMobileNavOpen(false);
                                     setChannelPrivacyTarget(vc);
                                   }}
-                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-indigo-500/15 hover:text-indigo-500 transition-all cursor-pointer"
+                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-[#7B61FF]/15 hover:text-[#B3A4FF] transition-all cursor-pointer"
                                 >
                                   <Sliders className="h-3.5 w-3.5" />
                                 </button>
@@ -4345,7 +4373,7 @@ export default function App() {
                                       },
                                     })
                                   }
-                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-500 transition-all cursor-pointer"
+                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-400 transition-all cursor-pointer"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -4368,8 +4396,8 @@ export default function App() {
                                     onClick={() => handleOpenMemberActionByUid(p.uid)}
                                     className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition-all text-right cursor-pointer ${
                                       speaking
-                                        ? 'ring-2 ring-emerald-400 bg-emerald-500/10 text-slate-900 dark:text-white'
-                                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/[0.05]'
+                                        ? 'ring-2 ring-[#38E8C6] bg-[#38E8C6]/10 text-white'
+                                        : 'text-slate-300 hover:bg-[#1D1B2A]'
                                     }`}
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
@@ -4378,7 +4406,7 @@ export default function App() {
                                         name={p.displayName}
                                         size="sm"
                                         className={`!h-6 !w-6 !text-[10px] ${
-                                          speaking ? 'ring-2 ring-emerald-400' : ''
+                                          speaking ? 'ring-2 ring-[#38E8C6]' : ''
                                         }`}
                                       />
                                       <span className="text-xs font-medium truncate">
@@ -4387,15 +4415,15 @@ export default function App() {
                                     </div>
                                     <div className="flex items-center gap-1 shrink-0 text-slate-400">
                                       {p.uid !== user.uid && localVol !== 100 && (
-                                        <span className="text-[10px] font-mono text-indigo-500 dark:text-indigo-300">
+                                        <span className="text-[10px] font-mono text-[#B3A4FF]">
                                           {localVol}%
                                         </span>
                                       )}
                                       {p.isCameraOn && (
-                                        <Video className="h-3.5 w-3.5 text-indigo-400" aria-label="كاميرا مفعّلة" />
+                                        <Video className="h-3.5 w-3.5 text-[#B3A4FF]" aria-label="كاميرا مفعّلة" />
                                       )}
                                       {p.isScreenSharing && (
-                                        <Monitor className="h-3.5 w-3.5 text-emerald-400" aria-label="يشارك الشاشة" />
+                                        <Monitor className="h-3.5 w-3.5 text-[#38E8C6]" aria-label="يشارك الشاشة" />
                                       )}
                                       {(p.isMuted || p.isDeafened) && (
                                         <MicOff className="h-3.5 w-3.5 text-red-400" aria-label="المايك مكتوم" />
@@ -4419,15 +4447,15 @@ export default function App() {
 
             {/* Active Voice Connection Dock inside Sidebar */}
             {voice.activeVoice && (
-              <div className="px-3 py-2.5 border-t border-slate-200 dark:border-white/[0.06] bg-emerald-50 dark:bg-[#0D1F1B] space-y-2 shrink-0">
+              <div className="px-3 py-2.5 border-t border-white/[0.06] bg-[#1B1928] space-y-2 shrink-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <Volume2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                    <Volume2 className="h-4 w-4 shrink-0 text-[#38E8C6]" />
                     <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                      <p className="text-[11px] font-bold text-[#38E8C6]">
                         متصل بالصوت
                       </p>
-                      <p className="text-xs font-semibold truncate text-slate-800 dark:text-slate-200">
+                      <p className="text-xs font-semibold truncate text-white">
                         {voice.activeVoice.channelName}
                       </p>
                     </div>
@@ -4452,8 +4480,8 @@ export default function App() {
                     aria-label={voice.isMuted || voice.isDeafened ? 'إلغاء الكتم' : 'كتم المايك'}
                     className={`flex items-center justify-center rounded-lg py-2 transition-colors cursor-pointer disabled:opacity-50 ${
                       voice.isMuted || voice.isDeafened
-                        ? 'bg-red-500/20 text-red-600 dark:text-red-300'
-                        : 'bg-white dark:bg-[#181E2B] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                        ? 'bg-red-500/20 text-red-300'
+                        : 'bg-[#222030] text-slate-200 hover:bg-[#29273A]'
                     }`}
                   >
                     {voice.isMuted || voice.isDeafened ? (
@@ -4471,8 +4499,8 @@ export default function App() {
                     aria-label={voice.isDeafened ? 'إلغاء عزل الصوت' : 'عزل الصوت'}
                     className={`flex items-center justify-center rounded-lg py-2 transition-colors cursor-pointer disabled:opacity-50 ${
                       voice.isDeafened
-                        ? 'bg-red-500/20 text-red-600 dark:text-red-300'
-                        : 'bg-white dark:bg-[#181E2B] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                        ? 'bg-red-500/20 text-red-300'
+                        : 'bg-[#222030] text-slate-200 hover:bg-[#29273A]'
                     }`}
                   >
                     {voice.isDeafened ? (
@@ -4489,8 +4517,8 @@ export default function App() {
                     aria-label={voice.isCameraOn ? 'إيقاف الكاميرا' : 'تشغيل الكاميرا'}
                     className={`flex items-center justify-center rounded-lg py-2 transition-colors cursor-pointer ${
                       voice.isCameraOn
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-white dark:bg-[#181E2B] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                        ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white'
+                        : 'bg-[#222030] text-slate-200 hover:bg-[#29273A]'
                     }`}
                   >
                     {voice.isCameraOn ? (
@@ -4507,8 +4535,8 @@ export default function App() {
                     aria-label={voice.isScreenSharing ? 'إيقاف مشاركة الشاشة' : 'مشاركة الشاشة'}
                     className={`flex items-center justify-center rounded-lg py-2 transition-colors cursor-pointer ${
                       voice.isScreenSharing
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white dark:bg-[#181E2B] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10'
+                        ? 'bg-[#38E8C6] text-[#111018]'
+                        : 'bg-[#222030] text-slate-200 hover:bg-[#29273A]'
                     }`}
                   >
                     {voice.isScreenSharing ? (
@@ -4521,13 +4549,13 @@ export default function App() {
               </div>
             )}
 
-            <div className="px-3 py-2.5 border-t border-slate-200 dark:border-white/[0.06] flex items-center gap-2 shrink-0">
+            <div className="px-3 py-2.5 border-t border-white/[0.06] flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowInviteModal(true)}
-                className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#222030] py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <UserPlus className="h-3.5 w-3.5 text-indigo-500" />
+                <UserPlus className="h-3.5 w-3.5 text-[#B3A4FF]" />
                 <span>دعوة أصدقاء</span>
               </button>
 
@@ -4548,14 +4576,14 @@ export default function App() {
                       },
                     })
                   }
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-500/20 text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-500/20 text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
               ) : isServerVip ? (
                 <span
                   title="عضو VIP مشرف دائم لا يمكنه حذف أو مغادرة السيرفر"
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-violet-500/30 bg-violet-500/10 px-2.5 text-[11px] font-bold text-violet-600 dark:text-violet-300"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#7B61FF]/35 bg-[#7B61FF]/15 px-2.5 text-[11px] font-bold text-[#B3A4FF]"
                 >
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   <span>VIP</span>
@@ -4577,7 +4605,7 @@ export default function App() {
                       },
                     })
                   }
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 text-slate-500 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -4586,10 +4614,10 @@ export default function App() {
           </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-5 text-center">
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <p className="text-sm font-semibold text-slate-200 mb-1">
               {selectedMembership?.kicked ? selectedMembership.serverName : 'لا يوجد سيرفر محدد'}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-400 leading-relaxed">
               {selectedMembership?.kicked
                 ? 'تم إخراجك من هذا السيرفر، يمكنك إعادة الدخول من الشاشة الرئيسية.'
                 : 'أنشئ سيرفرًا جديدًا أو انضم عبر رابط دعوة أو افتح الإعدادات.'}
@@ -4598,7 +4626,7 @@ export default function App() {
         )}
 
         {/* Current User Footer (shows 10-digit numericId + quick Settings) */}
-        <div className="p-3 bg-slate-200 dark:bg-[#0D1017] border-t border-slate-300 dark:border-white/[0.06] space-y-2.5 shrink-0">
+        <div className="p-3 bg-[#12111A]/90 border-t border-white/[0.06] space-y-2.5 shrink-0">
           <PWAInstallButton className="w-full" />
           <div className="flex items-center justify-between gap-1.5">
             <button
@@ -4621,10 +4649,10 @@ export default function App() {
             >
               <Avatar src={currentPhotoURL} name={currentDisplayName} size="sm" />
               <div className="min-w-0">
-                <p className="text-xs font-bold truncate text-slate-900 dark:text-white">
+                <p className="text-xs font-bold truncate text-white">
                   {currentDisplayName}
                 </p>
-                <p className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 truncate max-w-[120px]" dir="ltr">
+                <p className="text-[10px] font-mono text-[#B3A4FF] truncate max-w-[120px]" dir="ltr">
                   {userProfile?.numericId ? `ID: ${userProfile.numericId}` : user.uid}
                 </p>
               </div>
@@ -4637,8 +4665,8 @@ export default function App() {
                 aria-label="الإعدادات"
                 className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                   viewMode === 'settings'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-300/60 dark:hover:bg-white/10'
+                    ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white'
+                    : 'text-slate-300 hover:bg-[#222030]'
                 }`}
               >
                 <Settings className="h-4 w-4" />
@@ -4648,7 +4676,7 @@ export default function App() {
                 onClick={handleSignOut}
                 title="تسجيل الخروج"
                 aria-label="تسجيل الخروج"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-red-500/15 hover:text-red-500 transition-colors cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-400 transition-colors cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -4660,14 +4688,16 @@ export default function App() {
   );
 
   return (
-    <div className="h-dvh w-full flex overflow-hidden bg-slate-50 dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100">
-      {/* Desktop Navigation Columns (Servers + Channels/Friends/Settings) */}
-      <div className="hidden md:flex h-full shrink-0">{NavigationColumns}</div>
+    <div className="h-dvh w-full flex overflow-hidden bg-[#12111A] text-slate-100">
+      {/* Desktop Navigation Columns (hidden on Home since HomeScreen renders its full dashboard frame) */}
+      {viewMode !== 'home' && (
+        <div className="hidden md:flex h-full shrink-0">{NavigationColumns}</div>
+      )}
 
       {/* Mobile Navigation Drawer (100% solid opaque surface & backdrop) */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-40 flex md:hidden">
-          <div className="relative z-10 flex h-full bg-slate-200 dark:bg-[#080B10] shadow-2xl">
+        <div className={`fixed inset-0 z-40 flex ${viewMode === 'home' ? 'lg:hidden' : 'md:hidden'}`}>
+          <div className="relative z-10 flex h-full bg-[#14121D] shadow-2xl">
             {NavigationColumns}
           </div>
           <div
@@ -4678,19 +4708,20 @@ export default function App() {
       )}
 
       {/* Column 3 (Center): Home / Channel / Voice Stage / Friends DM / Settings */}
-      <main className="relative flex-1 min-w-0 flex flex-col bg-white dark:bg-[#141821] overflow-hidden">
-        {/* Top Channel / Section Header (always 100% opaque) */}
-        <header className="relative z-10 h-14 px-4 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#141821] shrink-0">
+      <main className="relative flex-1 min-w-0 flex flex-col bg-[#12111A] overflow-hidden">
+        {/* Top Channel / Section Header (hidden on Home because HomeScreen has its matching top header) */}
+        {viewMode !== 'home' && (
+        <header className="relative z-10 h-14 px-4 flex items-center justify-between gap-3 border-b border-white/[0.06] bg-[#161420] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="فتح قائمة السيرفرات والقنوات"
-              className="relative flex md:hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
+              className="relative flex md:hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-300 hover:bg-[#222030] cursor-pointer"
             >
               <Menu className="h-5 w-5" />
               {friendsBadgeCount > 0 && (
-                <span className="absolute top-1 left-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white tabular-nums ring-2 ring-white dark:ring-[#141821]">
+                <span className="absolute top-1 left-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white tabular-nums ring-2 ring-[#161420]">
                   {friendsBadgeCount > 99 ? '99+' : friendsBadgeCount}
                 </span>
               )}
@@ -4701,64 +4732,54 @@ export default function App() {
               onClick={() => switchViewMode('home')}
               title="الشاشة الرئيسية"
               aria-label="الشاشة الرئيسية"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border overflow-hidden transition-all cursor-pointer ${
-                viewMode === 'home'
-                  ? 'border-indigo-500 ring-2 ring-indigo-500/40 bg-[#080B10]'
-                  : 'border-slate-200 dark:border-white/10 bg-[#080B10] hover:border-indigo-400'
-              }`}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#6B7BFF] to-[#A855F7] p-[2px] shadow-[0_6px_16px_rgba(123,97,255,0.35)] hover:brightness-110 overflow-hidden transition-all cursor-pointer"
             >
               <img
                 src="/app-icon.png?v=2"
                 alt={appDisplayName}
-                className="h-full w-full object-cover"
+                className="h-full w-full rounded-[10px] object-cover"
               />
             </button>
 
-            {viewMode === 'home' ? (
+            {viewMode === 'settings' ? (
               <div className="flex items-center gap-2 min-w-0">
-                <h1 className="font-display text-base font-bold truncate text-slate-900 dark:text-white">
-                  {appDisplayName}
-                </h1>
-              </div>
-            ) : viewMode === 'settings' ? (
-              <div className="flex items-center gap-2 min-w-0">
-                <Settings className="h-5 w-5 shrink-0 text-indigo-500" />
-                <h1 className="font-display text-base font-bold truncate text-slate-900 dark:text-white">
+                <Settings className="h-5 w-5 shrink-0 text-[#B3A4FF]" />
+                <h1 className="font-display text-base font-bold truncate text-white">
                   الإعدادات والتخصيص
                 </h1>
               </div>
             ) : viewMode === 'friends' ? (
               <div className="flex items-center gap-2 min-w-0">
-                <MessageSquare className="h-5 w-5 shrink-0 text-indigo-500" />
-                <h1 className="font-display text-base font-bold truncate text-slate-900 dark:text-white">
+                <MessageSquare className="h-5 w-5 shrink-0 text-[#B3A4FF]" />
+                <h1 className="font-display text-base font-bold truncate text-white">
                   {selectedFriend ? selectedFriend.displayName : 'الأصدقاء والرسائل الخاصة'}
                 </h1>
               </div>
             ) : activeChannel ? (
               <div className="flex items-center gap-2 min-w-0">
                 {activeChannel.visibility === 'private' ? (
-                  <Lock className="h-4 w-4 shrink-0 text-amber-500" />
+                  <Lock className="h-4 w-4 shrink-0 text-amber-400" />
                 ) : activeChannel.visibility === 'hidden' ? (
-                  <EyeOff className="h-4 w-4 shrink-0 text-violet-500" />
+                  <EyeOff className="h-4 w-4 shrink-0 text-[#B3A4FF]" />
                 ) : (
                   <Hash className="h-5 w-5 shrink-0 text-slate-400" />
                 )}
-                <h1 className="font-display text-base font-bold truncate text-slate-900 dark:text-white">
+                <h1 className="font-display text-base font-bold truncate text-white">
                   {activeChannel.name}
                 </h1>
                 {activeChannel.description && (
                   <>
-                    <span className="hidden sm:inline text-slate-300 dark:text-white/15" aria-hidden="true">
+                    <span className="hidden sm:inline text-white/15" aria-hidden="true">
                       |
                     </span>
-                    <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400 truncate max-w-md">
+                    <span className="hidden sm:inline text-xs text-slate-400 truncate max-w-md">
                       {activeChannel.description}
                     </span>
                   </>
                 )}
               </div>
             ) : (
-              <h1 className="font-display text-base font-bold text-slate-900 dark:text-white">
+              <h1 className="font-display text-base font-bold text-white">
                 {appDisplayName}
               </h1>
             )}
@@ -4770,10 +4791,10 @@ export default function App() {
               onClick={() => switchViewMode(viewMode === 'settings' ? 'home' : 'settings')}
               title={viewMode === 'settings' ? 'العودة للرئيسية' : 'صفحة الإعدادات'}
               aria-label={viewMode === 'settings' ? 'العودة للرئيسية' : 'صفحة الإعدادات'}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 sm:px-3 h-9 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 sm:px-3 h-9 text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 viewMode === 'settings'
-                  ? 'border-indigo-500 bg-indigo-600 text-white'
-                  : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1A202C] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10'
+                  ? 'border-[#7B61FF] bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-[0_6px_18px_rgba(94,92,230,0.3)]'
+                  : 'border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
               }`}
             >
               <Settings className="h-4 w-4 shrink-0" />
@@ -4787,7 +4808,7 @@ export default function App() {
               onClick={() => setShowNotificationsModal(true)}
               aria-label="مركز الإشعارات وإعداداتها"
               title="مركز الإشعارات وإعداداتها"
-              className="relative inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1A202C] h-9 w-9 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+              className="relative inline-flex items-center justify-center rounded-xl border border-white/[0.08] bg-[#222030] h-9 w-9 text-slate-200 hover:bg-[#29273A] transition-colors shrink-0 cursor-pointer"
             >
               <Bell className="h-4 w-4" />
               {unreadNotifCount > 0 && (
@@ -4804,7 +4825,7 @@ export default function App() {
                   onClick={() => setShowServerSettings(true)}
                   title="إعدادات السيرفر"
                   aria-label="إعدادات السيرفر"
-                  className="inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1A202C] h-9 w-9 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center rounded-xl border border-white/[0.08] bg-[#222030] h-9 w-9 text-slate-300 hover:bg-[#29273A] hover:text-white transition-colors shrink-0 cursor-pointer"
                 >
                   <Sliders className="h-4 w-4" />
                 </button>
@@ -4835,8 +4856,8 @@ export default function App() {
                     }}
                     className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 transition-colors shrink-0 cursor-pointer ${
                       notificationSettings.mutedChannelIds.includes(activeChannel.id)
-                        ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                        : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1A202C] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                        ? 'border-amber-500/30 bg-amber-500/15 text-amber-400'
+                        : 'border-white/[0.08] bg-[#222030] text-slate-300 hover:bg-[#29273A]'
                     }`}
                   >
                     {notificationSettings.mutedChannelIds.includes(activeChannel.id) ? (
@@ -4850,9 +4871,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowInviteModal(true)}
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1A202C] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#222030] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-[#29273A] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
                 >
-                  <UserPlus className="h-3.5 w-3.5 text-indigo-500" />
+                  <UserPlus className="h-3.5 w-3.5 text-[#B3A4FF]" />
                   <span>دعوة</span>
                 </button>
 
@@ -4866,7 +4887,7 @@ export default function App() {
                     }
                   }}
                   aria-label="إظهار أو إخفاء قائمة الأعضاء"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1A202C] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#222030] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-[#29273A] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
                 >
                   <Users className="h-4 w-4" />
                   <span className="tabular-nums">{members.length}</span>
@@ -4875,6 +4896,7 @@ export default function App() {
             )}
           </div>
         </header>
+        )}
 
         {/* Active Voice & Video Stage */}
         {voice.activeVoice && viewMode !== 'settings' && (
@@ -4999,14 +5021,49 @@ export default function App() {
         {voice.activeVoice && viewMode === 'servers' && isVoiceChatHidden ? null : viewMode === 'home' ? (
           <HomeScreen
             key="view-home"
+            currentUid={user.uid}
             displayName={currentDisplayName}
+            photoURL={currentPhotoURL}
+            userProfile={userProfile}
+            myPresence={myPresence}
+            friendPresenceMap={friendPresenceMap}
             memberships={memberships}
             blockedServerIds={blockedServerIds}
             serverActiveCounts={serverActiveCounts}
             friends={friends}
             onlineFriendUids={onlineFriendUids}
             blockedUids={blockedUids}
+            dmThreads={dmThreads}
             incomingRequests={incomingRequests}
+            unreadNotifCount={unreadNotifCount}
+            unreadFriendsCount={friendsBadgeCount}
+            activePartyCallId={privateCall.activeCallId || voice.activeVoice?.channelId || null}
+            activePartyMembers={
+              privateCall.activeCallId
+                ? privateCall.participants.map<HomePartyMember>((p) => ({
+                    uid: p.uid,
+                    displayName: p.displayName,
+                    photoURL: p.photoURL,
+                    isCreator: privateCall.activeCallMeta?.creatorId === p.uid,
+                    isOnline: true,
+                    activeMinutes:
+                      p.uid === user.uid
+                        ? myPresence?.activeMinutes || 0
+                        : friendPresenceMap[p.uid]?.activeMinutes || 0,
+                  }))
+                : voice.activeVoice
+                ? voice.participants.map<HomePartyMember>((p) => ({
+                    uid: p.uid,
+                    displayName: p.displayName,
+                    photoURL: p.photoURL,
+                    isOnline: true,
+                    activeMinutes:
+                      p.uid === user.uid
+                        ? myPresence?.activeMinutes || 0
+                        : friendPresenceMap[p.uid]?.activeMinutes || 0,
+                  }))
+                : []
+            }
             onAcceptFriendRequest={async (req) => {
               await acceptFriendRequest({ request: req, user, profile: userProfile });
               notifications
@@ -5020,6 +5077,9 @@ export default function App() {
               await declineOrCancelFriendRequest(reqId);
               notify('تم رفض طلب الصداقة');
             }}
+            onSendFriendRequest={(targetInput) =>
+              sendFriendRequest({ targetInput, user, profile: userProfile })
+            }
             onNotifyToast={notify}
             onSelectServer={(serverId) => {
               switchViewMode('servers');
@@ -5066,7 +5126,20 @@ export default function App() {
             }
             onOpenFriendsPage={() => {
               switchViewMode('friends');
-              setMobileNavOpen(true);
+            }}
+            onOpenServersPage={() => {
+              switchViewMode('servers');
+              if (window.innerWidth < 768) setMobileNavOpen(true);
+            }}
+            onOpenSettingsPage={() => switchViewMode('settings')}
+            onOpenNotificationsModal={() => setShowNotificationsModal(true)}
+            onOpenMobileNav={() => setMobileNavOpen(true)}
+            onLeaveActiveParty={async () => {
+              if (privateCall.activeCallId) {
+                await privateCall.leaveCall();
+              } else if (voice.activeVoice) {
+                await voice.leaveChannel();
+              }
             }}
             onOpenUserContextMenu={handleOpenUserContextMenu}
           />
@@ -5255,33 +5328,33 @@ export default function App() {
         ) : !membershipsLoaded ? (
           <div
             key="view-servers-loading"
-            className="flex-1 flex items-center justify-center p-8 text-sm text-slate-500 dark:text-slate-400 bg-white dark:bg-[#141821]"
+            className="flex-1 flex items-center justify-center p-8 text-sm text-slate-400 bg-[#12111A]"
           >
             جارٍ تحميل سيرفراتك...
           </div>
         ) : selectedMembership?.kicked ? (
           <div
             key="view-servers-kicked"
-            className="flex-1 flex items-center justify-center p-6 bg-white dark:bg-[#141821]"
+            className="flex-1 flex items-center justify-center p-6 bg-[#12111A]"
           >
-            <div className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-amber-50 dark:bg-[#11151E] p-8 text-center space-y-4">
+            <div className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-[#1B1928] p-8 text-center space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
               <div
                 style={{ backgroundColor: selectedMembership.serverIconColor }}
-                className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-xl font-bold text-white"
+                className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-xl font-bold text-white shadow-lg"
               >
                 {selectedMembership.serverName.charAt(0)}
               </div>
-              <h2 className="font-display text-xl font-bold">
+              <h2 className="font-display text-xl font-bold text-white">
                 تم إخراجك من سيرفر {selectedMembership.serverName}
               </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p className="text-sm text-slate-400 leading-relaxed">
                 أخرجك مالك السيرفر بشكل عادي. لا يزال السيرفر ظاهرًا في قائمتك ويمكنك إعادة الدخول بضغطة واحدة بدون رابط دعوة.
               </p>
               <button
                 type="button"
                 disabled={rejoining}
                 onClick={() => handleRejoinKicked(selectedMembership)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-5 py-3 text-sm font-semibold text-white hover:brightness-110 shadow-[0_6px_18px_rgba(94,92,230,0.3)] disabled:opacity-50 cursor-pointer"
               >
                 <RotateCcw className={`h-4 w-4 ${rejoining ? 'animate-spin' : ''}`} />
                 <span>{rejoining ? 'جارٍ إعادة الدخول...' : 'إعادة الدخول إلى السيرفر'}</span>
@@ -5291,7 +5364,7 @@ export default function App() {
         ) : !activeServer ? (
           <div
             key="view-servers-welcome"
-            className="relative flex-1 flex items-center justify-center p-6 bg-white dark:bg-[#141821] overflow-hidden"
+            className="relative flex-1 flex items-center justify-center p-6 bg-[#12111A] overflow-hidden"
           >
             {/* Custom app background or default official logo watermark on welcome screen */}
             {hasCustomBackdrop ? (
@@ -5308,14 +5381,14 @@ export default function App() {
                 <div
                   className="absolute inset-0"
                   style={{
-                    backgroundColor: `rgba(8, 11, 16, ${(appSettings.backgroundOverlayOpacity ?? 35) / 100})`,
+                    backgroundColor: `rgba(18, 17, 26, ${(appSettings.backgroundOverlayOpacity ?? 35) / 100})`,
                   }}
                 />
               </div>
             ) : (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06] dark:opacity-[0.11]"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.1]"
               >
                 <img
                   src="/app-icon.png?v=2"
@@ -5325,21 +5398,23 @@ export default function App() {
               </div>
             )}
 
-            <div className="relative z-10 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#11151E] p-8 text-center shadow-xl">
-              <img
-                src="/app-icon.png?v=2"
-                alt={appDisplayName}
-                className="mx-auto mb-4 h-16 w-16 rounded-2xl object-cover shadow-lg"
-              />
-              <h2 className="font-display text-2xl font-bold mb-2">مرحبًا بك في {appDisplayName}</h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            <div className="relative z-10 w-full max-w-lg rounded-2xl border border-white/[0.08] bg-[#1B1928] p-8 text-center shadow-[0_24px_60px_rgba(0,0,0,0.6)]">
+              <div className="mx-auto mb-4 h-16 w-16 rounded-2xl bg-gradient-to-br from-[#6B7BFF] to-[#A855F7] p-[2px] shadow-[0_8px_22px_rgba(123,97,255,0.4)]">
+                <img
+                  src="/app-icon.png?v=2"
+                  alt={appDisplayName}
+                  className="h-full w-full rounded-[14px] object-cover"
+                />
+              </div>
+              <h2 className="font-display text-2xl font-bold mb-2 text-white">مرحبًا بك في {appDisplayName}</h2>
+              <p className="text-sm text-slate-400 leading-relaxed mb-6">
                 أنشئ سيرفرك الخاص (حتى 50 عضوًا و50 مقطعًا صوتيًا)، أو افتح الإعدادات لتخصيص الخلفية والحساب ومكتبة الميمز والأصوات.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => setShowCreateServer(true)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-5 py-3 text-sm font-semibold text-white hover:brightness-110 shadow-[0_6px_18px_rgba(94,92,230,0.3)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>إنشاء سيرفر جديد</span>
@@ -5347,7 +5422,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowJoinModal(true)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#181D27] px-5 py-3 text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#222030] px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-[#29273A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Link2 className="h-4 w-4" />
                   <span>الانضمام برابط دعوة</span>
@@ -5355,7 +5430,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => switchViewMode('settings')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-5 py-3 text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#7B61FF]/35 bg-[#7B61FF]/15 px-5 py-3 text-sm font-semibold text-[#B3A4FF] hover:bg-[#7B61FF]/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Settings className="h-4 w-4" />
                   <span>الإعدادات والتخصيص</span>
@@ -5366,12 +5441,12 @@ export default function App() {
         ) : !activeChannel ? (
           <div
             key="view-servers-no-channel"
-            className="relative flex-1 flex items-center justify-center p-6 text-center bg-white dark:bg-[#141821] overflow-hidden"
+            className="relative flex-1 flex items-center justify-center p-6 text-center bg-[#12111A] overflow-hidden"
           >
             {!hasCustomBackdrop && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06] dark:opacity-[0.11]"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.1]"
               >
                 <img
                   src="/app-icon.png?v=2"
@@ -5381,14 +5456,14 @@ export default function App() {
               </div>
             )}
             <div className="relative z-10 space-y-4">
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-slate-400">
                 لا توجد قنوات نصية في هذا السيرفر بعد.
               </p>
               {canManageChannels && (
                 <button
                   type="button"
                   onClick={() => setShowCreateChannel(true)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 shadow-[0_6px_18px_rgba(94,92,230,0.3)] transition-all cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>إنشاء قناة نصية</span>
@@ -5399,7 +5474,7 @@ export default function App() {
         ) : (
           <div
             key={`view-channel-${selectedServerId}-${selectedChannelId}`}
-            className="relative flex-1 flex flex-col min-h-0 bg-white dark:bg-[#141821] overflow-hidden"
+            className="relative flex-1 flex flex-col min-h-0 bg-[#12111A] overflow-hidden"
           >
             {/* Custom app background OR official logo watermark behind server messages */}
             {hasCustomBackdrop ? (
@@ -5416,16 +5491,14 @@ export default function App() {
                 <div
                   className="absolute inset-0"
                   style={{
-                    backgroundColor: isDark
-                      ? `rgba(11, 14, 20, ${Math.max(0.45, (appSettings.backgroundOverlayOpacity ?? 35) / 100)})`
-                      : `rgba(255, 255, 255, ${Math.max(0.65, (appSettings.backgroundOverlayOpacity ?? 35) / 100)})`,
+                    backgroundColor: `rgba(18, 17, 26, ${Math.max(0.45, (appSettings.backgroundOverlayOpacity ?? 35) / 100)})`,
                   }}
                 />
               </div>
             ) : (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center opacity-[0.05] dark:opacity-[0.09]"
+                className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center opacity-[0.09]"
               >
                 <img
                   src="/app-icon.png?v=2"
@@ -5437,8 +5510,8 @@ export default function App() {
 
             {/* Disabled Server Banner (Owner can reactivate/delete) */}
             {activeServer.disabled && (
-              <div className="relative z-10 px-4 sm:px-6 py-3 border-b border-red-500/30 bg-red-50 dark:bg-[#231217] flex flex-wrap items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-2 text-xs font-bold text-red-700 dark:text-red-300">
+              <div className="relative z-10 px-4 sm:px-6 py-3 border-b border-red-500/30 bg-[#231217] flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-2 text-xs font-bold text-red-300">
                   <Power className="h-4 w-4 shrink-0" />
                   <span>تم إيقاف هذا السيرفر من قِبل المالك — الإرسال والاتصال الصوتي معطّلان مؤقتًا.</span>
                 </div>
@@ -5449,7 +5522,7 @@ export default function App() {
                       await setServerDisabled({ serverId: activeServer.id, disabled: false });
                       notify('تمت إعادة تفعيل السيرفر');
                     }}
-                    className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
+                    className="rounded-xl bg-[#38E8C6] px-3 py-1.5 text-xs font-bold text-[#111018] hover:brightness-105 cursor-pointer"
                   >
                     إعادة تفعيل السيرفر
                   </button>
@@ -5491,14 +5564,14 @@ export default function App() {
             {/* Private Channel Gate OR Message Feed */}
             {!canAccessSelectedChannel ? (
               <div className="relative z-10 flex-1 flex items-center justify-center p-6">
-                <div className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-slate-50 dark:bg-[#11151E] p-7 text-center space-y-4 shadow-xl">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500">
+                <div className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-[#1B1928] p-7 text-center space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
                     <Lock className="h-7 w-7" />
                   </div>
-                  <h2 className="font-display text-lg font-bold">
+                  <h2 className="font-display text-lg font-bold text-white">
                     قناة #{activeChannel.name} خاصة
                   </h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-slate-400 leading-relaxed">
                     هذه القناة مخصصة للأعضاء المصرح لهم فقط. أرسل طلب دخول ليراجعه مالك السيرفر أو أحد أعضاء VIP.
                   </p>
                   <button
@@ -5545,14 +5618,14 @@ export default function App() {
             ) : (
               <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4">
                 {/* Channel Intro */}
-                <div className="pb-5 mb-2 border-b border-slate-200 dark:border-white/[0.08]">
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-500">
+                <div className="pb-5 mb-2 border-b border-white/[0.08]">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7B61FF]/15 border border-[#7B61FF]/30 text-[#B3A4FF]">
                     <Hash className="h-6 w-6" />
                   </div>
-                  <h2 className="font-display text-xl font-bold mb-1">
+                  <h2 className="font-display text-xl font-bold mb-1 text-white">
                     مرحبًا بك في قناة #{activeChannel.name}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-slate-400 leading-relaxed">
                     {activeChannel.description ||
                       'هذه بداية المحادثة في هذه القناة النصية. الرسائل هنا محمية ومحصورة بأعضاء السيرفر فقط.'}
                   </p>
@@ -5562,16 +5635,16 @@ export default function App() {
                   <div className="space-y-3 py-4">
                     {[1, 2, 3].map((i) => (
                       <div key={i} className="flex items-start gap-3 animate-pulse">
-                        <div className="h-10 w-10 rounded-full bg-slate-200 dark:bg-white/10 shrink-0" />
+                        <div className="h-10 w-10 rounded-full bg-[#222030] shrink-0" />
                         <div className="space-y-2 flex-1">
-                          <div className="h-3 w-32 rounded bg-slate-200 dark:bg-white/10" />
-                          <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-white/10" />
+                          <div className="h-3 w-32 rounded bg-[#222030]" />
+                          <div className="h-4 w-3/4 rounded bg-[#222030]" />
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : visibleChannelMessages.length === 0 ? (
-                  <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                  <div className="py-10 text-center text-sm text-slate-400">
                     لا توجد رسائل بعد. اكتب أول رسالة لبدء الحديث!
                   </div>
                 ) : (
@@ -5644,19 +5717,19 @@ export default function App() {
 
             {/* Channel (+ Link Player) / Memes / Soundboard Picker Drawer */}
             {channelMediaDrawer !== 'none' && (
-              <div className="relative z-10 px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#10141D] max-h-72 overflow-y-auto shrink-0">
+              <div className="relative z-10 px-4 sm:px-6 py-3 border-t border-white/[0.06] bg-[#161420] max-h-72 overflow-y-auto shrink-0">
                 {channelMediaDrawer === 'link' ? (
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#6B7BFF] to-[#A855F7] text-white">
                           <Link2 className="h-3.5 w-3.5" />
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-slate-900 dark:text-white">
+                          <p className="text-xs font-bold text-white">
                             تشغيل أو مشاركة رابط أغنية / فيديو (+)
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[11px] text-slate-400">
                             الصق رابط يوتيوب أو MP3 أو MP4 لتشغيله في بوت الموسيقى أو مشاركته في القناة.
                           </p>
                         </div>
@@ -5668,7 +5741,7 @@ export default function App() {
                           setPlusLinkError(null);
                         }}
                         aria-label="إغلاق نافذة الرابط"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-[#222030] hover:text-white cursor-pointer"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -5685,7 +5758,7 @@ export default function App() {
                           setPlusLinkError(null);
                         }}
                         placeholder="https://www.youtube.com/watch?v=..."
-                        className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="sm:col-span-2 rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
                       />
                       <input
                         type="text"
@@ -5693,12 +5766,12 @@ export default function App() {
                         value={plusLinkTitle}
                         onChange={(e) => setPlusLinkTitle(e.target.value)}
                         placeholder="عنوان المقطع (اختياري)"
-                        className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="rounded-xl border border-white/10 bg-[#12111A] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
                       />
                     </div>
 
                     {plusLinkError && (
-                      <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                      <p className="text-xs font-medium text-red-400">
                         {plusLinkError}
                       </p>
                     )}
@@ -5709,7 +5782,7 @@ export default function App() {
                           type="button"
                           disabled={plusLinkSubmitting || !plusLinkUrl.trim()}
                           onClick={() => handlePlusLinkSubmit('bot')}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 shadow-[0_6px_18px_rgba(94,92,230,0.3)] disabled:opacity-50 cursor-pointer"
                         >
                           <Play className="h-3.5 w-3.5" />
                           <span>
@@ -5720,27 +5793,27 @@ export default function App() {
                           type="button"
                           disabled={plusLinkSubmitting || !plusLinkUrl.trim()}
                           onClick={() => handlePlusLinkSubmit('share')}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#222030] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] disabled:opacity-50 cursor-pointer"
                         >
-                          <Link2 className="h-3.5 w-3.5 text-emerald-500" />
+                          <Link2 className="h-3.5 w-3.5 text-[#38E8C6]" />
                           <span>إرسال كرابط في الشات</span>
                         </button>
                       </div>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        أو اكتب <code className="font-mono text-indigo-500">/play الرابط</code> في الشات
+                      <span className="text-[11px] text-slate-400">
+                        أو اكتب <code className="font-mono text-[#B3A4FF]">/play الرابط</code> في الشات
                       </span>
                     </div>
                   </div>
                 ) : channelMediaDrawer === 'memes' ? (
                   userMemes.length === 0 ? (
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-400">
                         لا توجد ميمز في مكتبتك بعد.
                       </p>
                       <button
                         type="button"
                         onClick={() => switchViewMode('settings')}
-                        className="text-xs font-bold text-indigo-500 hover:underline cursor-pointer"
+                        className="text-xs font-bold text-[#B3A4FF] hover:underline cursor-pointer"
                       >
                         إضافة ميمز من الإعدادات
                       </button>
@@ -5764,7 +5837,7 @@ export default function App() {
                             });
                             setMessageInput('');
                           }}
-                          className="rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] hover:border-indigo-500 transition-colors cursor-pointer text-right"
+                          className="rounded-xl overflow-hidden border border-white/10 bg-[#1D1B2A] hover:border-[#7B61FF] transition-colors cursor-pointer text-right text-slate-200"
                         >
                           <img src={m.imageDataUrl} alt={m.title} className="w-full h-16 object-cover" />
                           <p className="px-1.5 py-1 text-[10px] font-semibold truncate">{m.title}</p>
@@ -5774,14 +5847,14 @@ export default function App() {
                   )
                 ) : allSoundClips.length === 0 ? (
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-400">
                       لا توجد مقاطع صوتية محفوظة (الحد الأقصى {VALIDATION_LIMITS.MAX_SOUND_DURATION_SEC} ثانية للمقطع).
                     </p>
                     {canManageSounds && (
                       <button
                         type="button"
                         onClick={() => setShowServerSettings(true)}
-                        className="text-xs font-bold text-emerald-500 hover:underline cursor-pointer"
+                        className="text-xs font-bold text-[#38E8C6] hover:underline cursor-pointer"
                       >
                         إضافة صوت للسيرفر
                       </button>
@@ -5807,7 +5880,7 @@ export default function App() {
                           });
                           setMessageInput('');
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#38E8C6]/30 bg-[#38E8C6]/10 px-3 py-1.5 text-xs font-semibold text-[#38E8C6] hover:bg-[#38E8C6]/20 cursor-pointer"
                       >
                         <Volume2 className="h-3.5 w-3.5" />
                         <span>{s.title}</span>
@@ -5825,9 +5898,9 @@ export default function App() {
             {canAccessSelectedChannel && !activeServer.disabled && (
               <form
                 onSubmit={handleSendMessage}
-                className="relative z-10 px-4 sm:px-6 pb-4 pt-2 border-t border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#141821] shrink-0"
+                className="relative z-10 px-4 sm:px-6 pb-4 pt-2 border-t border-white/[0.06] bg-[#161420] shrink-0"
               >
-                <div className="flex items-end gap-1.5 sm:gap-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0E1219] px-2.5 sm:px-3 py-2 focus-within:ring-2 focus-within:ring-indigo-500/70 transition-shadow">
+                <div className="flex items-end gap-1.5 sm:gap-2 rounded-2xl border border-white/10 bg-[#222030] px-2.5 sm:px-3 py-2 focus-within:border-[#7B61FF] focus-within:ring-2 focus-within:ring-[#7B61FF]/40 transition-all">
                   <button
                     type="button"
                     onClick={() => {
@@ -5838,8 +5911,8 @@ export default function App() {
                     aria-label="إضافة رابط وتشغيله (+)"
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
                       channelMediaDrawer === 'link'
-                        ? 'border-indigo-500 bg-indigo-600 text-white'
-                        : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/15'
+                        ? 'border-[#7B61FF] bg-[#7B61FF] text-white'
+                        : 'border-white/10 bg-[#29273A] text-[#B3A4FF] hover:bg-[#7B61FF]/20'
                     }`}
                   >
                     <Plus className="h-4 w-4" />
@@ -5848,9 +5921,9 @@ export default function App() {
                     htmlFor="channel-file-upload"
                     title="رفع صورة أو ملف (حتى 5 ميجا)"
                     aria-label="رفع صورة أو ملف"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-[#29273A] hover:text-white transition-colors cursor-pointer"
                   >
-                    <Paperclip className={`h-4 w-4 ${uploadingChannelFile ? 'animate-pulse text-indigo-500' : ''}`} />
+                    <Paperclip className={`h-4 w-4 ${uploadingChannelFile ? 'animate-pulse text-[#B3A4FF]' : ''}`} />
                     <input
                       id="channel-file-upload"
                       type="file"
@@ -5868,8 +5941,8 @@ export default function App() {
                     aria-label="إرسال ميم"
                     className={`hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
                       channelMediaDrawer === 'memes'
-                        ? 'bg-indigo-600 text-white'
-                        : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+                        ? 'bg-[#7B61FF] text-white'
+                        : 'text-slate-400 hover:bg-[#29273A] hover:text-white'
                     }`}
                   >
                     <Sparkles className="h-4 w-4" />
@@ -5883,8 +5956,8 @@ export default function App() {
                     aria-label="إرسال مقطع صوتي"
                     className={`hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
                       channelMediaDrawer === 'sounds'
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+                        ? 'bg-[#38E8C6] text-[#111018]'
+                        : 'text-slate-400 hover:bg-[#29273A] hover:text-white'
                     }`}
                   >
                     <Music className="h-4 w-4" />
@@ -5901,19 +5974,19 @@ export default function App() {
                     onChange={(e) => setMessageInput(e.target.value)}
                     onKeyDown={handleComposerKeyDown}
                     placeholder={`أرسل رسالة في #${activeChannel.name}`}
-                    className="flex-1 resize-none bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none max-h-36 py-1.5 leading-relaxed"
+                    className="flex-1 resize-none bg-transparent text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none max-h-36 py-1.5 leading-relaxed"
                   />
                   <button
                     type="submit"
                     disabled={sending || !messageInput.trim()}
                     aria-label="إرسال الرسالة"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white hover:brightness-110 shadow-[0_6px_16px_rgba(94,92,230,0.3)] disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
                     <SendHorizontal className="h-4 w-4 rotate-180" />
                   </button>
                 </div>
                 {messageInput.length > 1700 && (
-                  <p className="mt-1.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 text-left">
+                  <p className="mt-1.5 text-[11px] font-mono tabular-nums text-slate-400 text-left">
                     {messageInput.length} / {VALIDATION_LIMITS.MESSAGE_TEXT_MAX_LEN}
                   </p>
                 )}
@@ -5927,18 +6000,18 @@ export default function App() {
       {viewMode === 'servers' && activeServer && showMembersPanel && (
         <aside
           aria-label="قائمة الأعضاء"
-          className="hidden lg:flex w-64 shrink-0 flex-col bg-slate-100 dark:bg-[#11151E] border-r border-slate-200 dark:border-white/[0.06]"
+          className="hidden lg:flex w-64 shrink-0 flex-col bg-[#161420] border-r border-white/[0.06]"
         >
-          <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-white/[0.06] shrink-0">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-              الأعضاء · <span className="tabular-nums">{members.length}/{VALIDATION_LIMITS.MAX_SERVER_MEMBERS}</span>
+          <div className="h-14 px-4 flex items-center justify-between border-b border-white/[0.06] shrink-0">
+            <span className="text-xs font-bold text-white">
+              الأعضاء · <span className="tabular-nums text-slate-300">{members.length}/{VALIDATION_LIMITS.MAX_SERVER_MEMBERS}</span>
             </span>
             {canBanMembers && (
               <button
                 type="button"
                 onClick={() => setShowBannedModal(true)}
                 title="قائمة المحظورين"
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-amber-600 dark:text-amber-400 font-semibold hover:bg-amber-500/10 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-amber-400 font-semibold hover:bg-amber-500/10 transition-colors cursor-pointer"
               >
                 <ShieldBan className="h-3.5 w-3.5" />
                 <span>المحظورون ({bans.length})</span>
@@ -5949,7 +6022,7 @@ export default function App() {
           <div className="flex-1 overflow-y-auto p-3 space-y-5">
             {ownerMembers.length > 0 && (
               <div>
-                <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-400">
                   المالك — <span className="tabular-nums">{ownerMembers.length}</span>
                 </p>
                 <div className="space-y-1">{ownerMembers.map(renderMemberRow)}</div>
@@ -5958,7 +6031,7 @@ export default function App() {
 
             {vipMembers.length > 0 && (
               <div>
-                <p className="px-2 mb-1.5 text-[11px] font-semibold text-violet-600 dark:text-violet-400">
+                <p className="px-2 mb-1.5 text-[11px] font-semibold text-[#B3A4FF]">
                   أعضاء VIP — <span className="tabular-nums">{vipMembers.length}</span>
                 </p>
                 <div className="space-y-1">{vipMembers.map(renderMemberRow)}</div>
@@ -5967,7 +6040,7 @@ export default function App() {
 
             {regularMembers.length > 0 && (
               <div>
-                <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-400">
                   الأعضاء — <span className="tabular-nums">{regularMembers.length}</span>
                 </p>
                 <div className="space-y-1">{regularMembers.map(renderMemberRow)}</div>
@@ -5984,10 +6057,10 @@ export default function App() {
             className="flex-1 bg-black/85"
             onClick={() => setMobileMembersOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full flex flex-col bg-slate-100 dark:bg-[#11151E] border-r border-slate-200 dark:border-white/[0.06] shadow-2xl">
-            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-white/[0.06]">
-              <span className="text-sm font-bold">
-                الأعضاء · <span className="tabular-nums">{members.length}/{VALIDATION_LIMITS.MAX_SERVER_MEMBERS}</span>
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full flex flex-col bg-[#161420] border-r border-white/[0.06] shadow-2xl">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-white/[0.06]">
+              <span className="text-sm font-bold text-white">
+                الأعضاء · <span className="tabular-nums text-slate-300">{members.length}/{VALIDATION_LIMITS.MAX_SERVER_MEMBERS}</span>
               </span>
               <div className="flex items-center gap-1">
                 {canBanMembers && (
@@ -5998,7 +6071,7 @@ export default function App() {
                       setShowBannedModal(true);
                     }}
                     title="المحظورون"
-                    className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-amber-500 hover:bg-amber-500/10 cursor-pointer"
+                    className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-amber-400 hover:bg-amber-500/10 cursor-pointer"
                   >
                     <ShieldAlert className="h-3.5 w-3.5" />
                     <span>{bans.length}</span>
@@ -6008,7 +6081,7 @@ export default function App() {
                   type="button"
                   onClick={() => setMobileMembersOpen(false)}
                   aria-label="إغلاق قائمة الأعضاء"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-[#222030] hover:text-white cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -6017,7 +6090,7 @@ export default function App() {
             <div className="flex-1 overflow-y-auto p-3 space-y-5">
               {ownerMembers.length > 0 && (
                 <div>
-                  <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-400">
                     المالك — <span className="tabular-nums">{ownerMembers.length}</span>
                   </p>
                   <div className="space-y-1">{ownerMembers.map(renderMemberRow)}</div>
@@ -6025,7 +6098,7 @@ export default function App() {
               )}
               {vipMembers.length > 0 && (
                 <div>
-                  <p className="px-2 mb-1.5 text-[11px] font-semibold text-violet-600 dark:text-violet-400">
+                  <p className="px-2 mb-1.5 text-[11px] font-semibold text-[#B3A4FF]">
                     أعضاء VIP — <span className="tabular-nums">{vipMembers.length}</span>
                   </p>
                   <div className="space-y-1">{vipMembers.map(renderMemberRow)}</div>
@@ -6033,7 +6106,7 @@ export default function App() {
               )}
               {regularMembers.length > 0 && (
                 <div>
-                  <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-400">
                     الأعضاء — <span className="tabular-nums">{regularMembers.length}</span>
                   </p>
                   <div className="space-y-1">{regularMembers.map(renderMemberRow)}</div>
@@ -6048,7 +6121,7 @@ export default function App() {
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] rounded-xl border border-slate-200 dark:border-white/10 bg-slate-900 dark:bg-[#1C2230] px-4 py-2.5 text-xs font-semibold text-white shadow-xl max-w-[92vw] sm:max-w-md whitespace-normal text-center leading-relaxed"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] rounded-xl border border-[#7B61FF]/35 bg-[#1B1928] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_12px_32px_rgba(0,0,0,0.5)] max-w-[92vw] sm:max-w-md whitespace-normal text-center leading-relaxed"
         >
           {toastMsg}
         </div>

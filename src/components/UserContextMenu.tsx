@@ -174,30 +174,30 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
             ? { position: 'fixed', left: `${safeLeft}px`, top: `${safeTop}px`, width: `${menuWidth}px` }
             : undefined
         }
-        className="w-full sm:w-[300px] max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#141923] text-slate-900 dark:text-slate-100 p-3.5 shadow-2xl space-y-3"
+        className="w-full sm:w-[300px] max-h-[85vh] overflow-y-auto rounded-2xl border border-white/[0.08] bg-[#1B1928] text-slate-100 p-3.5 shadow-2xl space-y-3"
       >
         {/* User Header */}
-        <div className="flex items-center justify-between gap-2.5 pb-2.5 border-b border-slate-200 dark:border-white/10">
+        <div className="flex items-center justify-between gap-2.5 pb-2.5 border-b border-white/[0.06]">
           <div className="flex items-center gap-2.5 min-w-0">
             <Avatar src={target.photoURL} name={target.displayName} size="sm" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <p className="text-xs font-bold truncate">{target.displayName}</p>
+                <p className="text-xs font-bold text-white truncate">{target.displayName}</p>
                 {targetRole === 'owner' && (
-                  <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                  <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
                     <Crown className="h-2.5 w-2.5" />
                     <span>المالك</span>
                   </span>
                 )}
                 {targetRole === 'vip' && (
-                  <span className="inline-flex items-center gap-0.5 rounded bg-violet-600/20 px-1.5 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-300">
+                  <span className="inline-flex items-center gap-0.5 rounded bg-[#7B61FF]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#B3A4FF]">
                     <Sparkles className="h-2.5 w-2.5" />
                     <span>VIP</span>
                   </span>
                 )}
               </div>
               {target.numericId && (
-                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400" dir="ltr">
+                <p className="text-[10px] font-mono text-slate-400" dir="ltr">
                   ID: {target.numericId}
                 </p>
               )}
@@ -207,7 +207,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
             type="button"
             onClick={onClose}
             aria-label="إغلاق القائمة"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -215,13 +215,13 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
 
         {/* Local Volume Control (0% to 200%, "عندي فقط") */}
         {!isSelf && (
-          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0D1119] p-3 space-y-2">
+          <div className="rounded-xl border border-white/[0.06] bg-[#12111A] p-3 space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-bold">
-                <Sliders className="h-3.5 w-3.5 text-indigo-500" />
+              <span className="inline-flex items-center gap-1.5 font-bold text-slate-200">
+                <Sliders className="h-3.5 w-3.5 text-[#8B68FF]" />
                 <span>مستوى الصوت (عندي فقط)</span>
               </span>
-              <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+              <span className="font-mono font-bold text-[#B3A4FF] tabular-nums">
                 {volDraft}%
               </span>
             </div>
@@ -239,7 +239,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
               }}
               onMouseUp={() => onSaveLocalVolume(volDraft)}
               onTouchEnd={() => onSaveLocalVolume(volDraft)}
-              className="w-full accent-indigo-600 cursor-pointer"
+              className="w-full accent-[#7B61FF] cursor-pointer"
             />
 
             <div className="flex items-center gap-1.5">
@@ -254,7 +254,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
                 className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-bold cursor-pointer ${
                   volDraft === 0
                     ? 'bg-red-600 text-white'
-                    : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10'
+                    : 'border border-white/[0.06] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
                 }`}
               >
                 {volDraft === 0 ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
@@ -267,7 +267,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
                   onChangeLocalVolume(100);
                   await onSaveLocalVolume(100);
                 }}
-                className="rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-2.5 py-1.5 text-[11px] font-mono font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                className="rounded-lg border border-white/[0.06] bg-[#222030] px-2.5 py-1.5 text-[11px] font-mono font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
               >
                 100%
               </button>
@@ -291,7 +291,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
                     setBusy(false);
                   }
                 }}
-                className="w-full flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
+                className="w-full flex items-center gap-2 rounded-xl bg-[#38E8C6] px-3 py-2 text-xs font-bold text-[#111018] hover:brightness-105 cursor-pointer"
               >
                 <Phone className="h-3.5 w-3.5" />
                 <span>اتصال مباشر (1 ضد 1)</span>
@@ -305,9 +305,9 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
                   onClose();
                   onOpenProfile();
                 }}
-                className="w-full flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0D1119] px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                className="w-full flex items-center gap-2 rounded-xl border border-white/[0.06] bg-[#222030] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
               >
-                <User className="h-3.5 w-3.5 text-indigo-500" />
+                <User className="h-3.5 w-3.5 text-[#8B68FF]" />
                 <span>عرض الملف الشخصي</span>
               </button>
             )}
@@ -327,7 +327,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
               className={`w-full flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
                 isBlocked
                   ? 'bg-amber-600 text-white hover:bg-amber-500'
-                  : 'border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20'
+                  : 'border border-red-500/30 bg-red-500/15 text-red-400 hover:bg-red-500/25'
               }`}
             >
               <Ban className="h-3.5 w-3.5" />
@@ -338,8 +338,8 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
 
         {/* Server Moderation (Owner / VIP) */}
         {(canModerateMember || (inServer && isServerOwner && !isSelf && targetRole !== 'owner')) && (
-          <div className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-1.5">
-            <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+          <div className="pt-2 border-t border-white/[0.06] space-y-1.5">
+            <p className="text-[10px] font-bold text-slate-400">
               صلاحيات السيرفر
             </p>
 
@@ -356,12 +356,12 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
                     setBusy(false);
                   }
                 }}
-                className="w-full flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0D1119] px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                className="w-full flex items-center gap-2 rounded-xl border border-white/[0.06] bg-[#222030] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
               >
                 {target.member?.serverMuted ? (
-                  <MicOff className="h-3.5 w-3.5 text-red-500" />
+                  <MicOff className="h-3.5 w-3.5 text-red-400" />
                 ) : (
-                  <Mic className="h-3.5 w-3.5 text-amber-500" />
+                  <Mic className="h-3.5 w-3.5 text-amber-400" />
                 )}
                 <span>
                   {target.member?.serverMuted
@@ -384,9 +384,9 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
                     setBusy(false);
                   }
                 }}
-                className="w-full flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0D1119] px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                className="w-full flex items-center gap-2 rounded-xl border border-white/[0.06] bg-[#222030] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-[#29273A] cursor-pointer"
               >
-                <HeadphoneOff className="h-3.5 w-3.5 text-amber-500" />
+                <HeadphoneOff className="h-3.5 w-3.5 text-amber-400" />
                 <span>
                   {target.member?.serverDeafened
                     ? 'إلغاء عزل الصوت في السيرفر'
@@ -408,7 +408,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = ({
                     setBusy(false);
                   }
                 }}
-                className="w-full flex items-center gap-2 rounded-xl border border-violet-500/35 bg-violet-500/15 px-3 py-2 text-xs font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-500/25 cursor-pointer"
+                className="w-full flex items-center gap-2 rounded-xl border border-[#7B61FF]/35 bg-[#7B61FF]/15 px-3 py-2 text-xs font-bold text-[#B3A4FF] hover:bg-[#7B61FF]/25 cursor-pointer"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>{targetRole === 'vip' ? 'سحب رتبة VIP' : 'منح رتبة VIP'}</span>

@@ -2,7 +2,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
-  html {
+  html,
+  body {
+    background-color: #12111A;
+    color: #f1f5f9;
     font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
   }
 
@@ -15,7 +18,7 @@
   }
 }
 
-/* Custom slim scrollbars suited for dark and light chat viewports */
+/* Custom slim scrollbars suited for obsidian-violet HomeScreen decor */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -26,16 +29,16 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: #2D2B42;
   border-radius: 9999px;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.18);
+  background: #2D2B42;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.42);
+  background: #4B476B;
 }
 
 @media (prefers-reduced-motion: reduce) {

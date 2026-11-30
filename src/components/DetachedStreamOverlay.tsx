@@ -46,7 +46,7 @@ export async function openDetachedStreamWindow(
             padding: 0;
             width: 100%;
             height: 100%;
-            background: #080B10;
+            background: #12111A;
             color: #F8FAFC;
             font-family: system-ui, -apple-system, sans-serif;
             display: flex;
@@ -59,14 +59,14 @@ export async function openDetachedStreamWindow(
             justify-content: space-between;
             gap: 8px;
             padding: 8px 12px;
-            background: #111622;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
+            background: #161420;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
             font-size: 12px;
             font-weight: 700;
             flex-shrink: 0;
           }
           .btn {
-            background: rgba(255,255,255,0.12);
+            background: #7B61FF;
             color: #fff;
             border: 0;
             border-radius: 8px;
@@ -75,14 +75,14 @@ export async function openDetachedStreamWindow(
             font-weight: 700;
             cursor: pointer;
           }
-          .btn:hover { background: rgba(255,255,255,0.22); }
+          .btn:hover { background: #6A4FF0; }
           .stage {
             flex: 1;
             min-height: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: #05070B;
+            background: #12111A;
           }
           video {
             width: 100%;
@@ -252,23 +252,23 @@ export const DetachedStreamOverlay: React.FC<{
       className={`fixed ${
         isFullscreen
           ? 'inset-0 z-[95] border-0 rounded-none bg-black'
-          : `${pos ? '' : 'bottom-4 left-4'} z-[85] rounded-2xl border border-indigo-500/40 bg-[#0B0F17] shadow-2xl`
+          : `${pos ? '' : 'bottom-4 left-4'} z-[85] rounded-2xl border border-[#7B61FF]/40 bg-[#12111A] shadow-2xl`
       } ${widthClass} flex flex-col overflow-hidden text-white`}
     >
       {/* Drag Header (hidden in Fullscreen edge-to-edge mode; floating control shown at top-right) */}
       {!isFullscreen && (
         <div
           onPointerDown={handlePointerDown}
-          className="px-3 py-2 bg-[#141925] border-b border-white/10 flex items-center justify-between gap-2 select-none cursor-move"
+          className="px-3 py-2 bg-[#161420] border-b border-white/[0.08] flex items-center justify-between gap-2 select-none cursor-move"
         >
           <div className="flex items-center gap-2 min-w-0">
             <GripHorizontal className="h-4 w-4 text-slate-400 shrink-0" />
-            <Monitor className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            <Monitor className="h-3.5 w-3.5 text-[#38E8C6] shrink-0" />
             <span className="text-xs font-bold truncate">{item.title}</span>
           </div>
 
           <div className="flex items-center gap-1 shrink-0" onPointerDown={(e) => e.stopPropagation()}>
-            <div className="hidden sm:flex items-center gap-0.5 rounded-lg bg-white/5 p-0.5 border border-white/10">
+            <div className="hidden sm:flex items-center gap-0.5 rounded-lg bg-[#222030] p-0.5 border border-white/[0.08]">
               {([
                 { id: 'sm', label: 'صغير' },
                 { id: 'md', label: 'متوسط' },
@@ -280,7 +280,7 @@ export const DetachedStreamOverlay: React.FC<{
                   onClick={() => setSizePreset(preset.id)}
                   className={`rounded-md px-2 py-0.5 text-[10px] font-bold cursor-pointer ${
                     sizePreset === preset.id
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-[#7B61FF] text-white'
                       : 'text-slate-300 hover:bg-white/10'
                   }`}
                 >

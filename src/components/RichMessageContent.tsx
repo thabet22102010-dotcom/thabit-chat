@@ -29,7 +29,7 @@ export const RenderLinkedText: React.FC<{
   if (!text) return null;
   const segments = splitTextWithUrls(text);
   return (
-    <p className={`text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words ${className}`}>
+    <p className={`text-sm text-slate-200 leading-relaxed whitespace-pre-wrap break-words ${className}`}>
       {segments.map((seg, idx) =>
         seg.type === 'url' && seg.href ? (
           <a
@@ -37,7 +37,7 @@ export const RenderLinkedText: React.FC<{
             href={seg.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-indigo-600 dark:text-indigo-400 underline hover:text-indigo-500 break-all"
+            className="text-[#B3A4FF] underline hover:text-[#38E8C6] break-all transition-colors"
           >
             {seg.value}
           </a>
@@ -190,10 +190,10 @@ export const MessageAttachmentView: React.FC<MessageAttachmentViewProps> = ({
     <div className="space-y-2">
       {/* Image Attachment */}
       {isImageAttachment && (
-        <div className="max-w-xs sm:max-w-sm rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#0B0E14]">
+        <div className="max-w-xs sm:max-w-sm rounded-2xl overflow-hidden border border-white/[0.08] bg-[#161420]">
           {loadingImage ? (
-            <div className="h-40 flex items-center justify-center gap-2 text-xs text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin" />
+            <div className="h-40 flex items-center justify-center gap-2 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-[#8B68FF]" />
               <span>جارٍ تحميل الصورة...</span>
             </div>
           ) : imageUrl ? (
@@ -202,11 +202,11 @@ export const MessageAttachmentView: React.FC<MessageAttachmentViewProps> = ({
                 src={imageUrl}
                 alt={message.attachmentName || 'صورة مرفقة'}
                 onClick={() => setLightboxOpen(true)}
-                className="w-full max-h-72 object-contain cursor-zoom-in"
+                className="w-full max-h-72 object-contain cursor-zoom-in bg-[#12111A]"
               />
-              <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 bg-white dark:bg-[#141923] border-t border-slate-200 dark:border-white/10">
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 truncate">
-                  <ImageIcon className="h-3 w-3 shrink-0" />
+              <div className="px-3 py-2 flex items-center justify-between gap-2 bg-[#1B1928] border-t border-white/[0.06]">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-300 truncate">
+                  <ImageIcon className="h-3.5 w-3.5 shrink-0 text-[#8B68FF]" />
                   <span className="truncate">{message.attachmentName}</span>
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
@@ -214,7 +214,7 @@ export const MessageAttachmentView: React.FC<MessageAttachmentViewProps> = ({
                     type="button"
                     onClick={() => setLightboxOpen(true)}
                     title="تكبير الصورة"
-                    className="flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
                   >
                     <Maximize2 className="h-3 w-3" />
                   </button>
@@ -222,7 +222,7 @@ export const MessageAttachmentView: React.FC<MessageAttachmentViewProps> = ({
                     type="button"
                     onClick={handleDownloadAttachment}
                     title="تنزيل الصورة"
-                    className="flex h-6 w-6 items-center justify-center rounded-md text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/15 cursor-pointer"
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-[#B3A4FF] hover:bg-[#7B61FF]/20 cursor-pointer"
                   >
                     <Download className="h-3 w-3" />
                   </button>
@@ -252,7 +252,7 @@ export const MessageAttachmentView: React.FC<MessageAttachmentViewProps> = ({
                   e.stopPropagation();
                   handleDownloadAttachment();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3 py-1.5 text-xs font-bold text-white hover:brightness-110 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>تنزيل</span>
@@ -277,15 +277,15 @@ export const MessageAttachmentView: React.FC<MessageAttachmentViewProps> = ({
 
       {/* General File Attachment (<= 5 MB) */}
       {message.attachmentId && !isImageAttachment && (
-        <div className="inline-flex items-center gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0D1119] px-3.5 py-2.5 max-w-sm">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+        <div className="inline-flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#1B1928] px-3.5 py-2.5 max-w-sm">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#7B61FF]/15 text-[#B3A4FF]">
             <FileText className="h-4 w-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+            <p className="text-xs font-bold text-white truncate">
               {message.attachmentName || 'ملف مرفق'}
             </p>
-            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+            <p className="text-[10px] font-mono text-slate-400">
               {formatFileSize(message.attachmentSize || 0)}
             </p>
           </div>
@@ -293,7 +293,7 @@ export const MessageAttachmentView: React.FC<MessageAttachmentViewProps> = ({
             type="button"
             disabled={downloading}
             onClick={handleDownloadAttachment}
-            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-500 disabled:opacity-50 shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-2.5 py-1.5 text-[11px] font-bold text-white hover:brightness-110 disabled:opacity-50 shrink-0 cursor-pointer"
           >
             {downloading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -310,9 +310,9 @@ export const MessageAttachmentView: React.FC<MessageAttachmentViewProps> = ({
         <button
           type="button"
           onClick={handleToggleVoiceNote}
-          className="inline-flex items-center gap-2.5 rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-3.5 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 cursor-pointer"
+          className="inline-flex items-center gap-2.5 rounded-2xl border border-[#7B61FF]/35 bg-[#7B61FF]/15 px-3.5 py-2 text-xs font-semibold text-[#B3A4FF] hover:bg-[#7B61FF]/25 transition-colors cursor-pointer"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white">
             {loadingVoice ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : playingVoice ? (
@@ -323,14 +323,14 @@ export const MessageAttachmentView: React.FC<MessageAttachmentViewProps> = ({
           </span>
           <span>رسالة صوتية</span>
           {message.voiceNoteDuration !== undefined && (
-            <span className="font-mono text-[11px] opacity-80 tabular-nums">
+            <span className="font-mono text-[11px] opacity-85 tabular-nums">
               {message.voiceNoteDuration.toFixed(1)}ث
             </span>
           )}
         </button>
       )}
 
-      {fileError && <p className="text-[11px] text-red-500 font-semibold">{fileError}</p>}
+      {fileError && <p className="text-[11px] text-red-400 font-semibold">{fileError}</p>}
     </div>
   );
 };
@@ -449,7 +449,7 @@ export const HoldToRecordMicButton: React.FC<{
         className={`touch-none select-none flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-45 ${
           recording
             ? 'bg-red-600 text-white ring-2 ring-red-400'
-            : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+            : 'text-slate-400 hover:bg-[#29273A] hover:text-white'
         }`}
       >
         {uploading ? (

@@ -154,26 +154,26 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
   const visibleIncoming = incomingRequests.filter((r) => !blockedUids.has(r.fromUid));
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-slate-100 dark:bg-[#11151E]">
-      <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-white/[0.06] shrink-0">
+    <div className="flex-1 flex flex-col min-h-0 bg-[#161420] text-slate-100">
+      <div className="h-14 px-4 flex items-center justify-between border-b border-white/[0.06] shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <Users className="h-4 w-4 text-indigo-500 shrink-0" />
-          <span className="font-display text-sm font-bold text-slate-900 dark:text-white truncate">
+          <Users className="h-4 w-4 text-[#B3A4FF] shrink-0" />
+          <span className="font-display text-sm font-bold text-white truncate">
             الأصدقاء والرسائل
           </span>
         </div>
       </div>
 
       {/* Dual Identity Box: 10-digit ID + Profile Link */}
-      <div className="p-3 border-b border-slate-200 dark:border-white/[0.06] space-y-2.5 shrink-0">
+      <div className="p-3 border-b border-white/[0.06] space-y-2.5 shrink-0">
         <div>
-          <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+          <span className="block text-[11px] font-semibold text-slate-400 mb-1">
             آي دي حسابك (10 أرقام)
           </span>
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0E14] px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#12111A] px-2.5 py-1.5">
             <code
               dir="ltr"
-              className="flex-1 text-xs font-mono font-bold tracking-wider text-slate-800 dark:text-slate-200 truncate select-all"
+              className="flex-1 text-xs font-mono font-bold tracking-wider text-slate-200 truncate select-all"
             >
               {displayNumericId}
             </code>
@@ -182,7 +182,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
               onClick={handleCopyId}
               title="نسخ الآي دي الرقمي"
               aria-label="نسخ الآي دي الرقمي"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors cursor-pointer"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#7B61FF]/15 text-[#B3A4FF] hover:bg-[#7B61FF]/25 transition-colors cursor-pointer"
             >
               {copiedId ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
@@ -191,7 +191,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
               onClick={handleCopyLink}
               title="نسخ رابط الملف الشخصي"
               aria-label="نسخ رابط الملف الشخصي"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#38E8C6]/15 text-[#38E8C6] hover:bg-[#38E8C6]/25 transition-colors cursor-pointer"
             >
               {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
             </button>
@@ -202,7 +202,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
         <form onSubmit={handleSubmitRequest} className="space-y-1.5">
           <label
             htmlFor="add-friend-id-input"
-            className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+            className="block text-[11px] font-semibold text-slate-400"
           >
             إضافة صديق (بالآي دي أو رابط الملف)
           </label>
@@ -218,14 +218,14 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                 if (friendSuccess) setFriendSuccess(null);
               }}
               placeholder="1234567890 أو رابط الملف"
-              className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0E14] px-2.5 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#12111A] px-2.5 py-2 text-xs font-mono text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#7B61FF] focus:ring-2 focus:ring-[#7B61FF]/40"
             />
             <button
               type="submit"
               disabled={sendingReq || !friendIdInput.trim()}
               title="إرسال طلب صداقة"
               aria-label="إرسال طلب صداقة"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-[0_4px_14px_rgba(94,92,230,0.3)] hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer"
             >
               {sendingReq ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -237,7 +237,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
           {friendError && (
             <p
               role="alert"
-              className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-medium text-red-600 dark:text-red-400 leading-relaxed"
+              className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-medium text-red-400 leading-relaxed"
             >
               {friendError}
             </p>
@@ -245,7 +245,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
           {friendSuccess && (
             <p
               role="status"
-              className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+              className="rounded-lg border border-[#38E8C6]/30 bg-[#38E8C6]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#38E8C6]"
             >
               {friendSuccess}
             </p>
@@ -255,14 +255,14 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
 
       {/* Tabs: Friends / Requests */}
       <div className="px-2.5 pt-2.5 shrink-0">
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200 dark:bg-[#0B0E14]">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#12111A] border border-white/[0.06]">
           <button
             type="button"
             onClick={() => setTab('friends')}
-            className={`rounded-lg py-1.5 px-2 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`rounded-lg py-1.5 px-2 text-xs font-semibold transition-all cursor-pointer ${
               tab === 'friends'
-                ? 'bg-white dark:bg-[#171C28] text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-sm'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-[#1D1B2A]'
             }`}
           >
             الأصدقاء ({friends.length})
@@ -270,10 +270,10 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
           <button
             type="button"
             onClick={() => setTab('requests')}
-            className={`rounded-lg py-1.5 px-2 text-xs font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+            className={`rounded-lg py-1.5 px-2 text-xs font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer ${
               tab === 'requests'
-                ? 'bg-white dark:bg-[#171C28] text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-sm'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-[#1D1B2A]'
             }`}
           >
             <span>الطلبات</span>
@@ -290,7 +290,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
       <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
         {tab === 'friends' ? (
           friends.length === 0 ? (
-            <div className="py-8 px-3 text-center text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            <div className="py-8 px-3 text-center text-xs text-slate-400 leading-relaxed">
               لا يوجد أصدقاء بعد. انسخ آي دي حسابك المكوّن من 10 أرقام وشاركه مع أصدقائك أو أضف صديقًا بالأعلى.
             </div>
           ) : (
@@ -335,11 +335,11 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
         ) : (
           <div className="space-y-4">
             <div>
-              <p className="px-1.5 pb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <p className="px-1.5 pb-1.5 text-[11px] font-semibold text-slate-400">
                 الطلبات الواردة ({visibleIncoming.length})
               </p>
               {visibleIncoming.length === 0 ? (
-                <p className="px-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="px-1.5 text-xs text-slate-400">
                   لا توجد طلبات واردة.
                 </p>
               ) : (
@@ -347,11 +347,11 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                   {visibleIncoming.map((req) => (
                     <div
                       key={req.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] p-2.5"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#7B61FF]/35 bg-[#1D1B2A] p-2.5"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <Avatar src={req.fromPhotoURL} name={req.fromName} size="sm" />
-                        <span className="text-xs font-bold truncate">{req.fromName}</span>
+                        <span className="text-xs font-bold text-white truncate">{req.fromName}</span>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
@@ -371,7 +371,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                           }}
                           title="قبول"
                           aria-label={`قبول طلب ${req.fromName}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#38E8C6] text-[#111018] hover:brightness-105 disabled:opacity-50 cursor-pointer"
                         >
                           {busyRequestId === req.id ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -396,7 +396,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                           }}
                           title="رفض"
                           aria-label={`رفض طلب ${req.fromName}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/15 text-red-500 hover:bg-red-500 hover:text-white disabled:opacity-50 cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500 hover:text-white disabled:opacity-50 cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -408,11 +408,11 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
             </div>
 
             <div>
-              <p className="px-1.5 pb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <p className="px-1.5 pb-1.5 text-[11px] font-semibold text-slate-400">
                 الطلبات المرسلة ({outgoingRequests.length})
               </p>
               {outgoingRequests.length === 0 ? (
-                <p className="px-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="px-1.5 text-xs text-slate-400">
                   لا توجد طلبات معلقة.
                 </p>
               ) : (
@@ -420,11 +420,11 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                   {outgoingRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] p-2.5"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#1D1B2A] p-2.5"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <Avatar src={req.toPhotoURL} name={req.toName} size="sm" />
-                        <span className="text-xs font-semibold truncate">{req.toName}</span>
+                        <span className="text-xs font-semibold text-slate-100 truncate">{req.toName}</span>
                       </div>
                       <button
                         type="button"
@@ -443,7 +443,7 @@ export const FriendsSidebar: React.FC<FriendsSidebarProps> = ({
                         }}
                         title="إلغاء الطلب"
                         aria-label={`إلغاء طلب ${req.toName}`}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-500 disabled:opacity-50 cursor-pointer"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-400 disabled:opacity-50 cursor-pointer"
                       >
                         {busyRequestId === req.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -532,10 +532,10 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
 
   if (!friend) {
     return (
-      <div className="relative flex-1 flex items-center justify-center p-6 bg-white dark:bg-[#141821] overflow-hidden">
+      <div className="relative flex-1 flex items-center justify-center p-6 bg-[#12111A] text-slate-100 overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06] dark:opacity-[0.11]"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.09]"
         >
           <img
             src="/app-icon.png?v=2"
@@ -543,14 +543,16 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
             className="h-[min(68vw,380px)] w-[min(68vw,380px)] rounded-3xl object-contain select-none"
           />
         </div>
-        <div className="relative z-10 max-w-md text-center space-y-3">
-          <img
-            src="/app-icon.png?v=2"
-            alt="شعار ثابت شات"
-            className="mx-auto h-16 w-16 rounded-2xl object-cover shadow-lg"
-          />
-          <h2 className="font-display text-xl font-bold">المحادثات الخاصة والأصدقاء</h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+        <div className="relative z-10 max-w-md text-center space-y-3 rounded-2xl border border-white/[0.06] bg-[#1B1928]/85 px-6 py-7 backdrop-blur-sm">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6B7BFF] to-[#A855F7] p-[2px] shadow-[0_6px_20px_rgba(123,97,255,0.35)]">
+            <img
+              src="/app-icon.png?v=2"
+              alt="شعار ثابت شات"
+              className="h-full w-full rounded-[14px] object-cover"
+            />
+          </div>
+          <h2 className="font-display text-xl font-bold text-white">المحادثات الخاصة والأصدقاء</h2>
+          <p className="text-sm text-slate-400 leading-relaxed">
             اختر صديقًا من القائمة الجانبية لبدء محادثة خاصة فورية، أو أضف أصدقاء جدد باستخدام الآي دي الرقمي (10 أرقام) أو رابط الملف الشخصي.
           </p>
         </div>
@@ -572,9 +574,9 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#141821]">
+    <div className="flex-1 flex flex-col min-h-0 bg-[#12111A] text-slate-100">
       {/* Sub-header for DM friend actions (100% opaque surface) */}
-      <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#11151E] flex items-center justify-between gap-3 shrink-0">
+      <div className="px-4 sm:px-6 py-2.5 border-b border-white/[0.06] bg-[#161420] flex items-center justify-between gap-3 shrink-0">
         <div
           onContextMenu={(e) => {
             e.preventDefault();
@@ -593,21 +595,21 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
           <div className="relative shrink-0">
             <Avatar src={friend.photoURL} name={friend.displayName} size="sm" />
             <span
-              className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full ring-2 ring-slate-50 dark:ring-[#11151E] ${
-                isOnline && !isFriendBlocked ? 'bg-emerald-500' : 'bg-slate-400'
+              className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full ring-2 ring-[#161420] ${
+                isOnline && !isFriendBlocked ? 'bg-[#38E8C6]' : 'bg-slate-500'
               }`}
             />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-bold truncate text-slate-900 dark:text-white flex items-center gap-1.5">
+            <p className="text-sm font-bold truncate text-white flex items-center gap-1.5">
               <span className="truncate">{friend.displayName}</span>
               {isOnline && !isFriendBlocked && (
-                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                <span className="text-[10px] font-semibold text-[#38E8C6] shrink-0">
                   · متصل الآن
                 </span>
               )}
             </p>
-            <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate" dir="ltr">
+            <p className="text-[11px] font-mono text-slate-400 truncate" dir="ltr">
               {friend.numericId ? `ID: ${friend.numericId}` : friend.uid}
             </p>
           </div>
@@ -620,8 +622,8 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
             title={isMutedDm ? 'إلغاء كتم إشعارات المحادثة' : 'كتم إشعارات المحادثة'}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] ${
               isMutedDm
-                ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10'
+                ? 'border-amber-500/30 bg-amber-500/15 text-amber-300'
+                : 'border-white/[0.08] bg-[#222030] text-slate-200 hover:bg-[#29273A]'
             }`}
           >
             {isMutedDm ? <BellOff className="h-3.5 w-3.5" /> : <BellRing className="h-3.5 w-3.5" />}
@@ -641,7 +643,7 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
               type="button"
               onClick={() => onBlockFriend(friend)}
               title="حظر الصديق"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
             >
               <Ban className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">حظر</span>
@@ -653,7 +655,7 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
               type="button"
               onClick={() => onCallFriend(friend)}
               title="بدء مكالمة خاصة (1 ضد 1)"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#38E8C6] px-3 py-1.5 text-xs font-bold text-[#111018] hover:brightness-105 transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
             >
               <Phone className="h-3.5 w-3.5" />
               <span>اتصال خاص</span>
@@ -663,7 +665,7 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
           <button
             type="button"
             onClick={() => onInviteFriend(friend)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_4px_14px_rgba(94,92,230,0.3)] hover:brightness-110 transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
           >
             <UserCheck className="h-3.5 w-3.5" />
             <span>دعوة لسيرفر</span>
@@ -672,10 +674,10 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
       </div>
 
       {/* Messages feed with centered logo watermark */}
-      <div className="relative flex-1 min-h-0 flex flex-col bg-white dark:bg-[#141821] overflow-hidden">
+      <div className="relative flex-1 min-h-0 flex flex-col bg-[#12111A] overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.05] dark:opacity-[0.09]"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.09]"
         >
           <img
             src="/app-icon.png?v=2"
@@ -686,18 +688,18 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
         <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4">
         {isFriendBlocked ? (
           <div className="py-12 text-center space-y-3">
-            <Ban className="h-8 w-8 mx-auto text-amber-500" />
-            <p className="text-sm font-bold">هذا الصديق محظور حاليًا</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <Ban className="h-8 w-8 mx-auto text-amber-400" />
+            <p className="text-sm font-bold text-white">هذا الصديق محظور حاليًا</p>
+            <p className="text-xs text-slate-400">
               يمكنك إلغاء الحظر من الزر بالأعلى أو من صفحة الإعدادات لمتابعة المحادثة.
             </p>
           </div>
         ) : loading ? (
-          <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="py-10 text-center text-sm text-slate-400">
             جارٍ تحميل المحادثة...
           </div>
         ) : messages.length === 0 ? (
-          <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="py-10 text-center text-sm text-slate-400">
             لا توجد رسائل بعد مع {friend.displayName}. اكتب أول رسالة الآن!
           </div>
         ) : (
@@ -706,19 +708,19 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
             return (
               <article
                 key={msg.id}
-                className="group flex items-start justify-between gap-3 rounded-xl px-2.5 py-2 -mx-2.5 hover:bg-slate-100 dark:hover:bg-white/[0.04] transition-colors"
+                className="group flex items-start justify-between gap-3 rounded-xl px-2.5 py-2 -mx-2.5 hover:bg-[#1D1B2A]/80 transition-colors"
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <Avatar src={msg.senderPhotoURL} name={msg.senderName} size="md" className="mt-0.5" />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-sm font-bold text-slate-900 dark:text-white">
+                      <span className="text-sm font-bold text-white">
                         {msg.senderName}
                       </span>
-                      <span aria-hidden="true" className="text-slate-300 dark:text-white/20 text-xs">
+                      <span aria-hidden="true" className="text-white/20 text-xs">
                         ·
                       </span>
-                      <time className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <time className="text-[11px] font-mono tabular-nums text-slate-400">
                         {formatTime(msg.createdAt)}
                       </time>
                     </div>
@@ -729,14 +731,14 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
                       dmId={friend.dmId}
                     />
                     {msg.memeUrl && (
-                      <div className="max-w-xs rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#0B0E14]">
+                      <div className="max-w-xs rounded-xl overflow-hidden border border-white/[0.08] bg-[#1B1928]">
                         <img
                           src={msg.memeUrl}
                           alt={msg.memeTitle || 'ميم'}
                           className="w-full max-h-64 object-contain"
                         />
                         {msg.memeTitle && (
-                          <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-400">
                             {msg.memeTitle}
                           </p>
                         )}
@@ -746,7 +748,7 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
                       <button
                         type="button"
                         onClick={() => playAudioDataUrl(msg.soundUrl!)}
-                        className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-xl border border-[#38E8C6]/30 bg-[#38E8C6]/15 px-3 py-2 text-xs font-semibold text-[#38E8C6] hover:bg-[#38E8C6]/25 cursor-pointer"
                       >
                         <Volume2 className="h-4 w-4 shrink-0" />
                         <span>{msg.soundTitle || 'مقطع صوتي'}</span>
@@ -766,7 +768,7 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
                     title="حذف الرسالة"
                     aria-label="حذف الرسالة"
                     onClick={() => onDeleteMessage(msg.id)}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-500 transition-all cursor-pointer"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-400 transition-all cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -781,10 +783,10 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
 
       {/* Memes & Sounds Picker Drawer */}
       {!isFriendBlocked && mediaDrawer !== 'none' && (
-        <div className="px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-[#10141D] max-h-56 overflow-y-auto shrink-0">
+        <div className="px-4 sm:px-6 py-3 border-t border-white/[0.06] bg-[#161420] max-h-56 overflow-y-auto shrink-0">
           {mediaDrawer === 'memes' ? (
             memes.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-400">
                 لا توجد ميمز في مكتبتك. أضفها من صفحة الإعدادات.
               </p>
             ) : (
@@ -802,16 +804,16 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
                       });
                       setText('');
                     }}
-                    className="rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] hover:border-indigo-500 transition-colors cursor-pointer text-right"
+                    className="rounded-xl overflow-hidden border border-white/[0.08] bg-[#1D1B2A] hover:border-[#7B61FF] transition-colors cursor-pointer text-right"
                   >
                     <img src={m.imageDataUrl} alt={m.title} className="w-full h-16 object-cover" />
-                    <p className="px-1.5 py-1 text-[10px] font-semibold truncate">{m.title}</p>
+                    <p className="px-1.5 py-1 text-[10px] font-semibold text-slate-200 truncate">{m.title}</p>
                   </button>
                 ))}
               </div>
             )
           ) : sounds.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-400">
               لا توجد مقاطع صوتية في مكتبتك. أضفها من صفحة الإعدادات (≤ 30 ثانية).
             </p>
           ) : (
@@ -830,11 +832,11 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
                     });
                     setText('');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#38E8C6]/30 bg-[#38E8C6]/15 px-3 py-1.5 text-xs font-semibold text-[#38E8C6] hover:bg-[#38E8C6]/25 cursor-pointer"
                 >
                   <Volume2 className="h-3.5 w-3.5" />
                   <span>{s.title}</span>
-                  <span className="font-mono text-[10px] opacity-75">{s.durationSec.toFixed(1)}ث</span>
+                  <span className="font-mono text-[10px] opacity-80">{s.durationSec.toFixed(1)}ث</span>
                 </button>
               ))}
             </div>
@@ -846,17 +848,17 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
       {!isFriendBlocked && (
         <form
           onSubmit={handleSubmit}
-          className="px-4 sm:px-6 pb-4 pt-2 border-t border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#141821] shrink-0"
+          className="px-4 sm:px-6 pb-4 pt-2 border-t border-white/[0.06] bg-[#161420] shrink-0"
         >
-          <div className="flex items-end gap-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0E1219] px-3 py-2 focus-within:ring-2 focus-within:ring-indigo-500/70 transition-shadow">
+          <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-[#222030] px-3 py-2 focus-within:border-[#7B61FF] focus-within:ring-2 focus-within:ring-[#7B61FF]/40 transition-all">
             <label
               htmlFor={`dm-attach-${friend.dmId}`}
               title="إرسال صورة أو ملف (≤ 5 ميجا)"
               aria-label="إرسال صورة أو ملف"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-300 hover:bg-[#29273A] hover:text-white transition-colors cursor-pointer"
             >
               {uploadingFile ? (
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+                <Loader2 className="h-4 w-4 animate-spin text-[#B3A4FF]" />
               ) : (
                 <Paperclip className="h-4 w-4" />
               )}
@@ -889,8 +891,8 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
               aria-label="إرسال ميم"
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
                 mediaDrawer === 'memes'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+                  ? 'bg-[#7B61FF] text-white'
+                  : 'text-slate-300 hover:bg-[#29273A] hover:text-white'
               }`}
             >
               <Sparkles className="h-4 w-4" />
@@ -902,8 +904,8 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
               aria-label="إرسال مقطع صوتي"
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
                 mediaDrawer === 'sounds'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10'
+                  ? 'bg-[#38E8C6] text-[#111018]'
+                  : 'text-slate-300 hover:bg-[#29273A] hover:text-white'
               }`}
             >
               <Music className="h-4 w-4" />
@@ -927,13 +929,13 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
                 }
               }}
               placeholder={`أرسل رسالة خاصة إلى ${friend.displayName}`}
-              className="flex-1 resize-none bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none max-h-36 py-1.5 leading-relaxed"
+              className="flex-1 resize-none bg-transparent text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none max-h-36 py-1.5 leading-relaxed"
             />
             <button
               type="submit"
               disabled={sending || !text.trim()}
               aria-label="إرسال الرسالة الخاصة"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-[#4B79FF] to-[#7B61FF] text-white shadow-[0_4px_14px_rgba(94,92,230,0.3)] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
             >
               <SendHorizontal className="h-4 w-4 rotate-180" />
             </button>
@@ -979,10 +981,10 @@ const FriendSidebarRow: React.FC<{
         onOpenMenu({ clientX: e.clientX, clientY: e.clientY });
       }}
       {...longPress}
-      className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 transition-colors ${
+      className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 border transition-colors ${
         isSelected
-          ? 'bg-indigo-600/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-white'
-          : 'hover:bg-slate-200/70 dark:hover:bg-white/[0.05] text-slate-700 dark:text-slate-200'
+          ? 'bg-[#7B61FF]/20 border-[#7B61FF]/35 text-white'
+          : 'border-transparent hover:bg-[#1D1B2A] text-slate-200'
       }`}
     >
       <button
@@ -993,27 +995,27 @@ const FriendSidebarRow: React.FC<{
         <div className="relative shrink-0">
           <Avatar src={friend.photoURL} name={friend.displayName} size="sm" />
           <span
-            className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full ring-2 ring-slate-100 dark:ring-[#11151E] ${
-              isOnline ? 'bg-emerald-500' : 'bg-slate-400'
+            className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full ring-2 ring-[#161420] ${
+              isOnline ? 'bg-[#38E8C6]' : 'bg-slate-500'
             }`}
           />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold truncate flex items-center gap-1">
-            {isOnline && <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />}
+            {isOnline && <span className="h-2 w-2 rounded-full bg-[#38E8C6] shrink-0" />}
             <span className="truncate">{friend.displayName}</span>
             {isBlocked && (
-              <span className="text-[10px] font-semibold text-amber-500 shrink-0">(محظور)</span>
+              <span className="text-[10px] font-semibold text-amber-400 shrink-0">(محظور)</span>
             )}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+          <p className="text-[11px] text-slate-400 truncate">
             {lastMessageText || 'محادثة خاصة'}
           </p>
         </div>
       </button>
 
       {unreadCount > 0 && (
-        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold text-white tabular-nums shrink-0">
+        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#7B61FF] px-1.5 text-[10px] font-bold text-white tabular-nums shrink-0">
           {unreadCount > 99 ? '99+' : unreadCount}
         </span>
       )}
@@ -1025,7 +1027,7 @@ const FriendSidebarRow: React.FC<{
             onClick={onCall}
             title="مكالمة خاصة (1 ضد 1)"
             aria-label={`اتصال خاص بـ ${friend.displayName}`}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15 cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#38E8C6] hover:bg-[#38E8C6]/15 cursor-pointer"
           >
             <Phone className="h-3.5 w-3.5" />
           </button>
@@ -1035,7 +1037,7 @@ const FriendSidebarRow: React.FC<{
           onClick={onInvite}
           title="دعوة إلى سيرفر"
           aria-label={`دعوة ${friend.displayName} إلى سيرفر`}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-indigo-500/15 hover:text-indigo-500 cursor-pointer"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-[#7B61FF]/20 hover:text-[#B3A4FF] cursor-pointer"
         >
           <UserPlus className="h-3.5 w-3.5" />
         </button>
@@ -1044,7 +1046,7 @@ const FriendSidebarRow: React.FC<{
           onClick={onBlock}
           title="حظر الصديق"
           aria-label={`حظر ${friend.displayName}`}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-amber-500/15 hover:text-amber-500 cursor-pointer"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-amber-500/15 hover:text-amber-400 cursor-pointer"
         >
           <Ban className="h-3.5 w-3.5" />
         </button>
@@ -1053,7 +1055,7 @@ const FriendSidebarRow: React.FC<{
           onClick={onRemove}
           title="إزالة الصديق"
           aria-label={`إزالة ${friend.displayName}`}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
         >
           <UserMinus className="h-3.5 w-3.5" />
         </button>
