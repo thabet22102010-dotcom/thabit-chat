@@ -378,7 +378,7 @@ service cloud.firestore {
         isValidId(data.id) &&
         isValidId(data.recipientId) &&
         (data.type == 'friend_request' || data.type == 'server_invite' || data.type == 'dm_message' ||
-         data.type == 'call_invite' || data.type == 'channel_access_request' || data.type == 'channel_access_approved') &&
+         data.type == 'call_invite' || data.type == 'missed_call' || data.type == 'channel_access_request' || data.type == 'channel_access_approved') &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
         data.body is string && data.body.size() >= 1 && data.body.size() <= 240 &&
         isValidId(data.fromUid) &&
@@ -767,13 +767,14 @@ service cloud.firestore {
 
     function isValidPrivateCall(data) {
       return data.keys().hasAll(['id', 'creatorId', 'title', 'isMiniCommunity', 'status', 'invitedUids', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'creatorId', 'title', 'isMiniCommunity', 'status', 'invitedUids', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'creatorId', 'title', 'isMiniCommunity', 'status', 'invitedUids', 'declinedUids', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         isValidId(data.creatorId) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
         data.isMiniCommunity is bool &&
-        (data.status == 'active' || data.status == 'ended') &&
+        (data.status == 'active' || data.status == 'ended' || data.status == 'declined' || data.status == 'missed') &&
         isValidUidList8(data.invitedUids) &&
+        (!data.keys().hasAny(['declinedUids']) || (data.declinedUids is list && data.declinedUids.size() <= 8 && (data.declinedUids.size() == 0 || isValidId(data.declinedUids[0])))) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -1046,7 +1047,7 @@ service cloud.firestore {
               incoming().keys().hasAll(['dmId']) &&
               isValidPairId(incoming().dmId) &&
               exists(/databases/$(database)/documents/users/$(userId)/friends/$(request.auth.uid))) ||
-            (incoming().type == 'call_invite' &&
+            ((incoming().type == 'call_invite' || incoming().type == 'missed_call') &&
               incoming().keys().hasAll(['callId']) &&
               isValidId(incoming().callId) &&
               (exists(/databases/$(database)/documents/privateCalls/$(incoming().callId)) ||
@@ -1065,10 +1066,19 @@ service cloud.firestore {
           isValidUserNotification(incoming()) &&
           incoming().id == existing().id &&
           incoming().recipientId == existing().recipientId &&
-          incoming().type == existing().type &&
           incoming().fromUid == existing().fromUid &&
           incoming().createdAt == existing().createdAt &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+          (
+            (
+              incoming().type == existing().type &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+            ) ||
+            (
+              existing().type == 'call_invite' &&
+              (incoming().type == 'missed_call' || incoming().type == 'call_invite') &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['type', 'title', 'body', 'read'])
+            )
+          );
         allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(notifId) && isOwner(userId);
       }
 
@@ -1205,13 +1215,15 @@ service cloud.firestore {
         incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() && isValidId(callId) &&
         isValidPrivateCall(incoming()) &&
+        existing().status == 'active' &&
         request.auth.uid in existing().invitedUids &&
         incoming().id == existing().id &&
         incoming().creatorId == existing().creatorId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'isMiniCommunity', 'status', 'invitedUids', 'updatedAt']) &&
-        existing().invitedUids.toSet().difference(incoming().invitedUids.toSet()).size() == 0;
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'isMiniCommunity', 'status', 'invitedUids', 'declinedUids', 'updatedAt']) &&
+        existing().invitedUids.toSet().difference(incoming().invitedUids.toSet()).size() == 0 &&
+        (!existing().keys().hasAny(['declinedUids']) || existing().declinedUids.toSet().difference(incoming().declinedUids.toSet()).size() == 0);
       allow delete: if false;
 
       match /participants/{participantId} {

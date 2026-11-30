@@ -175,6 +175,7 @@ export type NotificationType =
   | 'server_invite'
   | 'dm_message'
   | 'call_invite'
+  | 'missed_call'
   | 'channel_access_request'
   | 'channel_access_approved';
 export type BlockCategory = 'user' | 'friend';
@@ -422,8 +423,9 @@ export interface PrivateCall {
   creatorId: string;
   title: string;
   isMiniCommunity: boolean;
-  status: 'active' | 'ended';
+  status: 'active' | 'ended' | 'declined' | 'missed';
   invitedUids: string[];
+  declinedUids?: string[];
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }

@@ -922,8 +922,9 @@ export const IncomingCallModal: React.FC<{
   callerProfile: UserProfile | null;
   joining: boolean;
   onAccept: () => Promise<void>;
-  onDecline: () => void;
+  onDecline: () => Promise<void> | void;
 }> = ({ call, callerProfile, joining, onAccept, onDecline }) => {
+  const [declining, setDeclining] = useState(false);
   const isMini = call.isMiniCommunity || call.invitedUids.length >= 3;
   const callerName = callerProfile?.displayName || 'مستخدم';
 
@@ -956,7 +957,7 @@ export const IncomingCallModal: React.FC<{
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          disabled={joining}
+          disabled={joining || declining}
           onClick={onAccept}
           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
         >
@@ -965,12 +966,20 @@ export const IncomingCallModal: React.FC<{
         </button>
         <button
           type="button"
-          disabled={joining}
-          onClick={onDecline}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-500/20 cursor-pointer"
+          disabled={joining || declining}
+          onClick={async () => {
+            if (declining) return;
+            setDeclining(true);
+            try {
+              await onDecline();
+            } finally {
+              setDeclining(false);
+            }
+          }}
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
         >
           <PhoneOff className="h-3.5 w-3.5" />
-          <span>تجاهل</span>
+          <span>{declining ? 'جارٍ الإلغاء...' : 'إلغاء / رفض'}</span>
         </button>
       </div>
     </div>

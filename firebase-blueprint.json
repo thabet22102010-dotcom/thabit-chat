@@ -264,7 +264,7 @@
         "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "type": {
           "type": "string",
-          "enum": ["friend_request", "server_invite", "dm_message", "call_invite", "channel_access_request", "channel_access_approved"]
+          "enum": ["friend_request", "server_invite", "dm_message", "call_invite", "missed_call", "channel_access_request", "channel_access_approved"]
         },
         "title": { "type": "string", "minLength": 1, "maxLength": 120 },
         "body": { "type": "string", "minLength": 1, "maxLength": 240 },
@@ -531,8 +531,9 @@
         "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 1, "maxLength": 60 },
         "isMiniCommunity": { "type": "boolean" },
-        "status": { "type": "string", "enum": ["active", "ended"] },
+        "status": { "type": "string", "enum": ["active", "ended", "declined", "missed"] },
         "invitedUids": { "type": "array" },
+        "declinedUids": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

@@ -84,6 +84,7 @@ import {
   createNewInvite,
   createServer,
   declineOrCancelFriendRequest,
+  declinePrivateCall,
   deleteChannel,
   deleteDirectMessage,
   deleteMessage,
@@ -93,6 +94,7 @@ import {
   deleteUserMeme,
   deleteUserSound,
   disconnectMemberFromVoice,
+  endPrivateCall,
   ensureDirectMessageThread,
   inviteFriendToServer,
   joinServerByInvite,
@@ -100,7 +102,9 @@ import {
   leaveServer,
   lookupInvite,
   markAllNotificationsRead,
+  markCallNotificationsAsMissedOrDeclined,
   markNotificationRead,
+  markPrivateCallMissed,
   markTargetRead,
   moveMemberToVoiceChannel,
   playOrQueueServerMusic,
@@ -142,6 +146,7 @@ import {
   updateVipPermissions,
 } from './lib/chatService';
 import {
+  closeNativeCallNotifications,
   ensureMessagingServiceWorker,
   registerFcmForUser,
   showNativeCallNotification,
@@ -251,6 +256,28 @@ import { VoiceStage } from './components/VoiceStage';
 
 const RECENT_ACCOUNTS_KEY = 'majlis_recent_accounts';
 const AUDIO_SETTINGS_KEY = 'thabet_audio_settings';
+const DISMISSED_CALLS_KEY_PREFIX = 'thabet_dismissed_calls_';
+
+function loadDismissedCallIds(uid: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(`${DISMISSED_CALLS_KEY_PREFIX}${uid}`);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((item): item is string => typeof item === 'string').slice(-100));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDismissedCallIds(uid: string, ids: Set<string>): void {
+  try {
+    const trimmed = Array.from(ids).slice(-100);
+    localStorage.setItem(`${DISMISSED_CALLS_KEY_PREFIX}${uid}`, JSON.stringify(trimmed));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function loadSavedAudioSettings(): AudioSettings {
   try {
@@ -786,6 +813,11 @@ export default function App() {
 
   // Private 1-on-1 calls & Mini-community ("مجتمع صغير") state
   const [activePrivateCalls, setActivePrivateCalls] = useState<PrivateCall[]>([]);
+  const [activePrivateCallsLoaded, setActivePrivateCallsLoaded] = useState(false);
+  const [callLiveParticipantsMap, setCallLiveParticipantsMap] = useState<
+    Record<string, { loaded: boolean; remoteCount: number }>
+  >({});
+  const [callClockMs, setCallClockMs] = useState(() => Date.now());
   const [dismissedCallIds, setDismissedCallIds] = useState<Set<string>>(() => new Set());
   const [incomingCallerProfiles, setIncomingCallerProfiles] = useState<Record<string, UserProfile>>({});
   const [showAddCallParticipant, setShowAddCallParticipant] = useState(false);
@@ -808,6 +840,9 @@ export default function App() {
   const notifiedFriendReqFromUidsRef = useRef<Set<string>>(new Set());
   const syncingProfileRef = useRef(false);
   const notifiedCallIdsRef = useRef<Set<string>>(new Set());
+  const dismissedCallIdsRef = useRef<Set<string>>(new Set());
+  const autoMissedCallIdsRef = useRef<Set<string>>(new Set());
+  const convertedMissedNotifIdsRef = useRef<Set<string>>(new Set());
   const fetchedCallerProfileUidsRef = useRef<Set<string>>(new Set());
   const recentlyCreatedServersRef = useRef<Map<string, { membership: UserMembership; expiresAt: number }>>(
     new Map()
@@ -935,6 +970,9 @@ export default function App() {
       setAuthReady(true);
       setProfileSyncError(null);
       if (nextUser) {
+        const persistedDismissed = loadDismissedCallIds(nextUser.uid);
+        dismissedCallIdsRef.current = persistedDismissed;
+        setDismissedCallIds(persistedDismissed);
         setUserProfile((prev) => (prev?.uid === nextUser.uid ? prev : null));
         try {
           const synced = await syncUserProfile(nextUser);
@@ -996,7 +1034,12 @@ export default function App() {
         setNotifications([]);
         setReadStates({});
         setActivePrivateCalls([]);
+        setActivePrivateCallsLoaded(false);
+        setCallLiveParticipantsMap({});
         setDismissedCallIds(new Set());
+        dismissedCallIdsRef.current = new Set();
+        autoMissedCallIdsRef.current.clear();
+        convertedMissedNotifIdsRef.current.clear();
         setIncomingCallerProfiles({});
         setShowAddCallParticipant(false);
         setIsVoiceChatHidden(false);
@@ -1388,7 +1431,17 @@ export default function App() {
             notifiedFriendReqFromUidsRef.current.add(n.fromUid);
           }
           if (n.type === 'server_invite' && !curSettings.enableServerInvites) return;
-          if (n.type === 'call_invite' && n.callId && activePrivateCallIdRef.current === n.callId) return;
+          if (n.type === 'call_invite') {
+            if (!n.callId) return;
+            if (activePrivateCallIdRef.current === n.callId) return;
+            if (dismissedCallIdsRef.current.has(n.callId)) return;
+            const ageMs =
+              n.createdAt && typeof n.createdAt.toMillis === 'function'
+                ? Date.now() - n.createdAt.toMillis()
+                : 0;
+            if (ageMs > APP_LIMITS.CALL_RING_TTL_MS) return;
+          }
+          if (n.type === 'missed_call') return;
           if (n.type === 'dm_message') {
             if (!curSettings.enableDirectMessages) return;
             if (n.dmId && curSettings.mutedDmIds.includes(n.dmId)) return;
@@ -1406,7 +1459,9 @@ export default function App() {
               body: n.body,
               callId: n.callId,
               onClick: () => {
-                if (n.callId) setPendingCallId(n.callId);
+                if (n.callId && !dismissedCallIdsRef.current.has(n.callId)) {
+                  setPendingCallId(n.callId);
+                }
               },
             });
           }
@@ -1441,13 +1496,18 @@ export default function App() {
       const title = payload.notification?.title || payload.data?.title || FIXED_APP_NAME;
       const body = payload.notification?.body || payload.data?.body || '';
       const callId = payload.data?.callId;
+      if (callId && dismissedCallIdsRef.current.has(callId)) return;
       if (body) notify(`${title}: ${body}`);
       if (callId) {
         showNativeCallNotification({
           title,
           body,
           callId,
-          onClick: () => setPendingCallId(callId),
+          onClick: () => {
+            if (!dismissedCallIdsRef.current.has(callId)) {
+              setPendingCallId(callId);
+            }
+          },
         });
       }
     }).then((unsub) => {
@@ -1460,7 +1520,9 @@ export default function App() {
 
     const onSwMessage = (event: MessageEvent) => {
       if (event.data?.type === 'OPEN_CALL' && typeof event.data.callId === 'string' && event.data.callId) {
-        setPendingCallId(event.data.callId);
+        if (!dismissedCallIdsRef.current.has(event.data.callId)) {
+          setPendingCallId(event.data.callId);
+        }
       }
     };
     const swContainer = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
@@ -1566,9 +1628,37 @@ export default function App() {
     return set;
   }, [friends, friendPresenceMap, presenceTick]);
 
+  const dismissCallIds = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return;
+      const next = new Set(dismissedCallIdsRef.current);
+      let changed = false;
+      ids.forEach((id) => {
+        if (id && !next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      });
+      if (!changed) return;
+      dismissedCallIdsRef.current = next;
+      setDismissedCallIds(next);
+      if (user) {
+        saveDismissedCallIds(user.uid, next);
+      }
+    },
+    [user]
+  );
+
   // Listen to incoming / active private 1-on-1 & mini-community calls
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user) {
+      setActivePrivateCalls([]);
+      setActivePrivateCallsLoaded(false);
+      setCallLiveParticipantsMap({});
+      return;
+    }
+    setActivePrivateCallsLoaded(false);
+    setCallLiveParticipantsMap({});
     const q = query(
       collection(db, 'privateCalls'),
       where('invitedUids', 'array-contains', user.uid),
@@ -1578,12 +1668,82 @@ export default function App() {
       q,
       (snap) => {
         const list = snap.docs.map((d) => d.data() as PrivateCall);
+        setCallClockMs(Date.now());
         setActivePrivateCalls(list);
+        setActivePrivateCallsLoaded(true);
       },
-      () => setActivePrivateCalls([])
+      () => {
+        setActivePrivateCalls([]);
+        setActivePrivateCallsLoaded(true);
+      }
     );
     return () => unsub();
   }, [authReady, user]);
+
+  // Periodically advance call freshness clock while active calls exist so expired calls stop ringing
+  useEffect(() => {
+    if (activePrivateCalls.length === 0) return;
+    const timer = window.setInterval(() => {
+      setCallClockMs(Date.now());
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [activePrivateCalls.length]);
+
+  // Verify live remote participants inside candidate fresh incoming calls so stale/abandoned calls never ring
+  const candidateIncomingCallsKey = useMemo(() => {
+    if (!user) return '';
+    return activePrivateCalls
+      .filter((c) => {
+        if (c.status !== 'active' || c.creatorId === user.uid) return false;
+        if (dismissedCallIds.has(c.id)) return false;
+        if ((c.declinedUids || []).includes(user.uid)) return false;
+        if (c.id === privateCall.activeCallId || c.id === privateCall.joiningCallId) return false;
+        const tsMs =
+          c.updatedAt && typeof c.updatedAt.toMillis === 'function'
+            ? c.updatedAt.toMillis()
+            : c.createdAt && typeof c.createdAt.toMillis === 'function'
+            ? c.createdAt.toMillis()
+            : 0;
+        return tsMs === 0 || callClockMs - tsMs <= APP_LIMITS.CALL_RING_TTL_MS;
+      })
+      .map((c) => c.id)
+      .sort()
+      .join(',');
+  }, [
+    activePrivateCalls,
+    user,
+    dismissedCallIds,
+    privateCall.activeCallId,
+    privateCall.joiningCallId,
+    callClockMs,
+  ]);
+
+  useEffect(() => {
+    if (!authReady || !user || !candidateIncomingCallsKey) {
+      setCallLiveParticipantsMap({});
+      return;
+    }
+    const callIds = candidateIncomingCallsKey.split(',').filter(Boolean);
+    const unsubs = callIds.map((callId) =>
+      onSnapshot(
+        collection(db, 'privateCalls', callId, 'participants'),
+        (snap) => {
+          const remoteCount = snap.docs.filter((d) => d.id !== user.uid).length;
+          setCallLiveParticipantsMap((prev) => ({
+            ...prev,
+            [callId]: { loaded: true, remoteCount },
+          }));
+        },
+        () => {
+          setCallLiveParticipantsMap((prev) => ({
+            ...prev,
+            [callId]: { loaded: true, remoteCount: 0 },
+          }));
+        }
+      )
+    );
+    return () => unsubs.forEach((u) => u());
+  }, [authReady, user, candidateIncomingCallsKey]);
 
   // Resolve creator profiles for incoming private calls
   useEffect(() => {
@@ -1623,27 +1783,151 @@ export default function App() {
     };
   }, [authReady, user, activePrivateCalls]);
 
-  // Active incoming call ringtone controller
-  const incomingCall = useMemo(() => {
-    if (!user) return null;
-    return (
-      activePrivateCalls.find(
-        (c) =>
-          c.id !== privateCall.activeCallId &&
-          c.id !== privateCall.joiningCallId &&
-          !dismissedCallIds.has(c.id) &&
-          !blockedUids.has(c.creatorId) &&
-          c.creatorId !== user.uid
-      ) || null
-    );
+  // Only genuinely LIVE incoming calls (fresh heartbeat/timestamp AND live remote caller connected) may ring
+  const liveIncomingCalls = useMemo(() => {
+    if (!user) return [];
+    return activePrivateCalls.filter((c) => {
+      if (c.status !== 'active') return false;
+      if (c.creatorId === user.uid) return false;
+      if (c.id === privateCall.activeCallId || c.id === privateCall.joiningCallId) return false;
+      if (dismissedCallIds.has(c.id)) return false;
+      if ((c.declinedUids || []).includes(user.uid)) return false;
+      if (blockedUids.has(c.creatorId)) return false;
+      const tsMs =
+        c.updatedAt && typeof c.updatedAt.toMillis === 'function'
+          ? c.updatedAt.toMillis()
+          : c.createdAt && typeof c.createdAt.toMillis === 'function'
+          ? c.createdAt.toMillis()
+          : 0;
+      if (tsMs === 0 || callClockMs - tsMs > APP_LIMITS.CALL_RING_TTL_MS) return false;
+      const liveInfo = callLiveParticipantsMap[c.id];
+      return Boolean(liveInfo?.loaded && liveInfo.remoteCount > 0);
+    });
   }, [
     activePrivateCalls,
     privateCall.activeCallId,
     privateCall.joiningCallId,
     dismissedCallIds,
     blockedUids,
+    callClockMs,
+    callLiveParticipantsMap,
     user,
   ]);
+
+  const liveIncomingCallIds = useMemo(
+    () => new Set(liveIncomingCalls.map((c) => c.id)),
+    [liveIncomingCalls]
+  );
+
+  // Auto-mark stale offline/expired active calls as missed & convert stale call_invite notifications to missed_call
+  useEffect(() => {
+    if (!authReady || !user || !activePrivateCallsLoaded) return;
+
+    activePrivateCalls.forEach((c) => {
+      if (c.status !== 'active' || c.creatorId === user.uid) return;
+      if (c.id === privateCall.activeCallId || c.id === privateCall.joiningCallId) return;
+      const tsMs =
+        c.updatedAt && typeof c.updatedAt.toMillis === 'function'
+          ? c.updatedAt.toMillis()
+          : c.createdAt && typeof c.createdAt.toMillis === 'function'
+          ? c.createdAt.toMillis()
+          : 0;
+      if (tsMs === 0) return;
+      const ageMs = callClockMs - tsMs;
+      const liveInfo = callLiveParticipantsMap[c.id];
+      const isExpired =
+        ageMs > APP_LIMITS.CALL_RING_TTL_MS ||
+        Boolean(liveInfo?.loaded && liveInfo.remoteCount === 0 && ageMs > 12_000);
+      if (isExpired && !autoMissedCallIdsRef.current.has(c.id)) {
+        autoMissedCallIdsRef.current.add(c.id);
+        closeNativeCallNotifications(c.id);
+        markPrivateCallMissed({ callId: c.id }).catch(() => {});
+      }
+    });
+
+    const staleMissedNotifs: UserNotification[] = [];
+    const staleDeclinedNotifs: UserNotification[] = [];
+
+    notifications.forEach((n) => {
+      if (n.type !== 'call_invite') return;
+      if (convertedMissedNotifIdsRef.current.has(n.id)) return;
+      const cid = n.callId || '';
+      if (cid && (cid === privateCall.activeCallId || cid === privateCall.joiningCallId)) return;
+
+      if (cid && dismissedCallIdsRef.current.has(cid)) {
+        convertedMissedNotifIdsRef.current.add(n.id);
+        staleDeclinedNotifs.push(n);
+        return;
+      }
+
+      const matchingCall = cid ? activePrivateCalls.find((c) => c.id === cid) : undefined;
+      if (!matchingCall) {
+        const notifTs =
+          n.createdAt && typeof n.createdAt.toMillis === 'function'
+            ? n.createdAt.toMillis()
+            : 0;
+        const notifAgeMs = notifTs > 0 ? callClockMs - notifTs : 999_999;
+        if (notifAgeMs > 5_000) {
+          convertedMissedNotifIdsRef.current.add(n.id);
+          if (cid) closeNativeCallNotifications(cid);
+          staleMissedNotifs.push(n);
+        }
+        return;
+      }
+
+      if ((matchingCall.declinedUids || []).includes(user.uid)) {
+        convertedMissedNotifIdsRef.current.add(n.id);
+        closeNativeCallNotifications(matchingCall.id);
+        staleDeclinedNotifs.push(n);
+        return;
+      }
+
+      const callTs =
+        matchingCall.updatedAt && typeof matchingCall.updatedAt.toMillis === 'function'
+          ? matchingCall.updatedAt.toMillis()
+          : matchingCall.createdAt && typeof matchingCall.createdAt.toMillis === 'function'
+          ? matchingCall.createdAt.toMillis()
+          : 0;
+      const callAgeMs = callTs > 0 ? callClockMs - callTs : 0;
+      const liveInfo = callLiveParticipantsMap[matchingCall.id];
+      const isCallDead =
+        (callTs > 0 && callAgeMs > APP_LIMITS.CALL_RING_TTL_MS) ||
+        Boolean(liveInfo?.loaded && liveInfo.remoteCount === 0 && callAgeMs > 12_000);
+      if (isCallDead) {
+        convertedMissedNotifIdsRef.current.add(n.id);
+        closeNativeCallNotifications(matchingCall.id);
+        staleMissedNotifs.push(n);
+      }
+    });
+
+    if (staleMissedNotifs.length > 0) {
+      markCallNotificationsAsMissedOrDeclined({
+        uid: user.uid,
+        notifications: staleMissedNotifs,
+        mode: 'missed',
+      }).catch(() => {});
+    }
+    if (staleDeclinedNotifs.length > 0) {
+      markCallNotificationsAsMissedOrDeclined({
+        uid: user.uid,
+        notifications: staleDeclinedNotifs,
+        mode: 'declined',
+      }).catch(() => {});
+    }
+  }, [
+    authReady,
+    user,
+    activePrivateCallsLoaded,
+    activePrivateCalls,
+    callLiveParticipantsMap,
+    callClockMs,
+    notifications,
+    privateCall.activeCallId,
+    privateCall.joiningCallId,
+  ]);
+
+  // Active incoming call ringtone controller
+  const incomingCall = useMemo(() => liveIncomingCalls[0] || null, [liveIncomingCalls]);
 
   useEffect(() => {
     if (incomingCall) {
@@ -2676,35 +2960,98 @@ export default function App() {
         profile: userProfile,
         target,
       });
-      await privateCall.joinCall(callId);
-      setDismissedCallIds((prev) => {
-        const next = new Set(prev);
-        next.add(callId);
-        return next;
-      });
+      dismissCallIds([callId]);
+      const joined = await privateCall.joinCall(callId);
+      if (!joined) {
+        await endPrivateCall({ callId }).catch(() => {});
+        return;
+      }
       notify(`بدأ الاتصال الخاص مع ${target.displayName}`);
     },
-    [user, userProfile, voice, privateCall, notify]
+    [user, userProfile, voice, privateCall, dismissCallIds, notify]
   );
 
   const handleJoinPrivateCall = useCallback(
     async (callId: string) => {
       if (!user) return;
+      if (dismissedCallIdsRef.current.has(callId)) {
+        notify('تم إلغاء هذه المكالمة بالفعل.');
+        return;
+      }
       stopIncomingRingtone();
+      closeNativeCallNotifications(callId);
       if (voice.activeVoice) {
         await voice.leaveChannel();
       }
       if (privateCall.activeCallId && privateCall.activeCallId !== callId) {
         await privateCall.leaveCall();
       }
-      await privateCall.joinCall(callId);
-      setDismissedCallIds((prev) => {
-        const next = new Set(prev);
-        next.add(callId);
-        return next;
-      });
+      dismissCallIds([callId]);
+      const joined = await privateCall.joinCall(callId);
+      if (joined) {
+        const unreadCallNotifs = notifications.filter(
+          (n) => !n.read && n.type === 'call_invite' && n.callId === callId
+        );
+        unreadCallNotifs.forEach((n) => {
+          markNotificationRead({ uid: user.uid, notifId: n.id }).catch(() => {});
+        });
+      }
     },
-    [user, voice, privateCall]
+    [user, voice, privateCall, dismissCallIds, notifications, notify]
+  );
+
+  const handleDeclineIncomingCall = useCallback(
+    async (call: PrivateCall) => {
+      stopIncomingRingtone();
+      if (!user) return;
+
+      const targetCreatedMs =
+        call.createdAt && typeof call.createdAt.toMillis === 'function'
+          ? call.createdAt.toMillis()
+          : Date.now();
+      const relatedPendingIds = activePrivateCalls
+        .filter((c) => {
+          if (c.id === call.id || c.creatorId !== call.creatorId) return false;
+          const cMs =
+            c.createdAt && typeof c.createdAt.toMillis === 'function' ? c.createdAt.toMillis() : 0;
+          return cMs <= targetCreatedMs;
+        })
+        .map((c) => c.id);
+      const idsToDismiss = Array.from(new Set([call.id, ...relatedPendingIds]));
+      dismissCallIds(idsToDismiss);
+
+      if (pendingCallId && idsToDismiss.includes(pendingCallId)) {
+        setPendingCallId(null);
+      }
+      idsToDismiss.forEach((id) => {
+        closeNativeCallNotifications(id);
+      });
+
+      const callsToDecline = [
+        call,
+        ...activePrivateCalls.filter((c) => c.id !== call.id && idsToDismiss.includes(c.id)),
+      ];
+      const matchingNotifs = notifications.filter(
+        (n) => n.type === 'call_invite' && n.callId && idsToDismiss.includes(n.callId)
+      );
+
+      try {
+        await Promise.all([
+          ...callsToDecline.map((c) => declinePrivateCall({ call: c, uid: user.uid })),
+          matchingNotifs.length > 0
+            ? markCallNotificationsAsMissedOrDeclined({
+                uid: user.uid,
+                notifications: matchingNotifs,
+                mode: 'declined',
+              })
+            : Promise.resolve(),
+        ]);
+        notify('تم رفض المكالمة');
+      } catch (err) {
+        console.error('[handleDeclineIncomingCall error]', err);
+      }
+    },
+    [user, activePrivateCalls, notifications, pendingCallId, dismissCallIds, notify]
   );
 
   // Auto-join private call when opened with ?call=ID or notification click
@@ -2714,6 +3061,10 @@ export default function App() {
     setPendingCallId(null);
     if (window.location.search.includes('call=')) {
       window.history.replaceState({}, '', '/');
+    }
+    if (dismissedCallIdsRef.current.has(callToJoin)) {
+      notify('تم إلغاء هذه المكالمة بالفعل.');
+      return;
     }
     handleJoinPrivateCall(callToJoin).catch((err) =>
       notify(err instanceof Error ? err.message : 'تعذّر الانضمام إلى المكالمة.')
@@ -6193,6 +6544,7 @@ export default function App() {
           settings={notificationSettings}
           memberships={memberships}
           friends={friends}
+          liveCallIds={liveIncomingCallIds}
           browserPermission={
             typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
           }
@@ -6222,7 +6574,20 @@ export default function App() {
           onAcceptCallInvite={async (n) => {
             if (!n.callId) return;
             await markNotificationRead({ uid: user.uid, notifId: n.id });
+            if (!liveIncomingCallIds.has(n.callId)) {
+              notify('انتهت هذه المكالمة. يمكنك معاودة الاتصال بالمتصل.');
+              return;
+            }
             await handleJoinPrivateCall(n.callId);
+          }}
+          onCallBackFromMissed={async (n) => {
+            await markNotificationRead({ uid: user.uid, notifId: n.id });
+            setShowNotificationsModal(false);
+            await handleStartPrivateCall({
+              uid: n.fromUid,
+              displayName: n.fromName,
+              photoURL: n.fromPhotoURL,
+            });
           }}
           onRespondChannelAccessRequest={async (n, approve) => {
             if (!n.serverId || !n.channelId || !n.requestId) return;
@@ -6328,14 +6693,7 @@ export default function App() {
               stopIncomingRingtone();
               return handleJoinPrivateCall(incomingCall.id);
             }}
-            onDecline={() => {
-              stopIncomingRingtone();
-              setDismissedCallIds((prev) => {
-                const next = new Set(prev);
-                next.add(incomingCall.id);
-                return next;
-              });
-            }}
+            onDecline={() => handleDeclineIncomingCall(incomingCall)}
           />
         );
       })()}

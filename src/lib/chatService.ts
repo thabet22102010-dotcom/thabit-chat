@@ -41,6 +41,7 @@ import {
   type TextChannel,
   type UserFriend,
   type UserMembership,
+  type UserNotification,
   type UserProfile,
 } from '../types/chat';
 
@@ -2883,7 +2884,103 @@ export async function endPrivateCall(params: { callId: string }): Promise<void> 
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    const code = (error as { code?: string })?.code || '';
+    if (code === 'permission-denied' || code === 'not-found') {
+      // Already ended/declined/missed (terminal state locked by rules)
+      return;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function declinePrivateCall(params: {
+  call: PrivateCall;
+  uid: string;
+}): Promise<void> {
+  const { call, uid } = params;
+  const path = `privateCalls/${call.id}`;
+  const nextDeclined = Array.from(new Set([...(call.declinedUids || []), uid])).slice(
+    0,
+    VALIDATION_LIMITS.MAX_PRIVATE_CALL_PARTICIPANTS
+  );
+  const nonCreatorInvited = call.invitedUids.filter((id) => id !== call.creatorId);
+  const shouldMarkCallDeclined =
+    (!call.isMiniCommunity && call.invitedUids.length <= 2) ||
+    (nonCreatorInvited.length > 0 &&
+      nonCreatorInvited.every((id) => nextDeclined.includes(id)));
+
+  try {
+    await updateDoc(doc(db, 'privateCalls', call.id), {
+      declinedUids: nextDeclined,
+      ...(shouldMarkCallDeclined ? { status: 'declined' } : {}),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    const code = (error as { code?: string })?.code || '';
+    if (code !== 'permission-denied' && code !== 'not-found') {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  }
+
+  try {
+    await deleteDoc(doc(db, 'privateCalls', call.id, 'participants', uid));
+  } catch {
+    // Ignore if user never joined participants subcollection
+  }
+}
+
+export async function markPrivateCallMissed(params: { callId: string }): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'privateCalls', params.callId), {
+      status: 'missed',
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Ignore if call is already terminal (ended/declined/missed) or deleted
+  }
+}
+
+export async function refreshPrivateCallHeartbeat(params: { callId: string }): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'privateCalls', params.callId), {
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking heartbeat; ignore if call ended
+  }
+}
+
+export async function markCallNotificationsAsMissedOrDeclined(params: {
+  uid: string;
+  notifications: UserNotification[];
+  mode: 'missed' | 'declined';
+}): Promise<void> {
+  const { uid, notifications, mode } = params;
+  if (notifications.length === 0) return;
+
+  const batch = writeBatch(db);
+  for (const n of notifications.slice(0, 50)) {
+    const ref = doc(db, 'users', uid, 'notifications', n.id);
+    if (mode === 'declined') {
+      batch.update(ref, {
+        type: 'missed_call',
+        title: 'مكالمة مرفوضة',
+        body: `تم إلغاء المكالمة من ${n.fromName}`.slice(0, 240),
+        read: true,
+      });
+    } else {
+      batch.update(ref, {
+        type: 'missed_call',
+        title: 'مكالمة فائتة',
+        body: `فاتتك مكالمة من ${n.fromName}`.slice(0, 240),
+        read: n.read,
+      });
+    }
+  }
+  try {
+    await batch.commit();
+  } catch {
+    // Best effort transition so offline calls show in log cleanly
   }
 }
 

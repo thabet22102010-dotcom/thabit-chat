@@ -5,6 +5,7 @@ import {
   CheckCheck,
   MessageSquare,
   Phone,
+  PhoneMissed,
   Settings,
   Trash2,
   UserPlus,
@@ -32,6 +33,8 @@ interface NotificationsPanelProps {
   onDeleteNotification: (notifId: string) => Promise<void>;
   onAcceptServerInvite: (notif: UserNotification) => Promise<void>;
   onAcceptCallInvite: (notif: UserNotification) => Promise<void>;
+  onCallBackFromMissed?: (notif: UserNotification) => Promise<void>;
+  liveCallIds?: Set<string>;
   onRespondChannelAccessRequest?: (notif: UserNotification, approve: boolean) => Promise<void>;
   onOpenFriendRequests: () => void;
   onOpenDm: (dmId: string, fromUid: string) => void;
@@ -51,6 +54,8 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   onDeleteNotification,
   onAcceptServerInvite,
   onAcceptCallInvite,
+  onCallBackFromMissed,
+  liveCallIds,
   onRespondChannelAccessRequest,
   onOpenFriendRequests,
   onOpenDm,
@@ -184,10 +189,18 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                       <div className="flex items-start gap-3 min-w-0">
                         <Avatar src={n.fromPhotoURL} name={n.fromName} size="sm" className="mt-0.5" />
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {n.type === 'missed_call' && (
+                              <PhoneMissed className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                            )}
                             <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                               {n.title}
                             </p>
+                            {n.type === 'missed_call' && (
+                              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                                {n.fromName}
+                              </span>
+                            )}
                             {!n.read && (
                               <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
                                 · جديد
@@ -296,22 +309,49 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                       )}
 
                       {n.type === 'call_invite' && n.callId && (
+                        liveCallIds && !liveCallIds.has(n.callId) ? (
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-200 dark:bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            <PhoneMissed className="h-3 w-3" />
+                            <span>انتهت المكالمة</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={joiningId === n.id}
+                            onClick={async () => {
+                              setJoiningId(n.id);
+                              try {
+                                await onAcceptCallInvite(n);
+                                onClose();
+                              } finally {
+                                setJoiningId(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Phone className="h-3.5 w-3.5" />
+                            <span>{joiningId === n.id ? 'جارٍ الاتصال...' : 'انضمام للمكالمة'}</span>
+                          </button>
+                        )
+                      )}
+
+                      {n.type === 'missed_call' && onCallBackFromMissed && (
                         <button
                           type="button"
                           disabled={joiningId === n.id}
                           onClick={async () => {
                             setJoiningId(n.id);
                             try {
-                              await onAcceptCallInvite(n);
+                              await onCallBackFromMissed(n);
                               onClose();
                             } finally {
                               setJoiningId(null);
                             }
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
                         >
                           <Phone className="h-3.5 w-3.5" />
-                          <span>{joiningId === n.id ? 'جارٍ الاتصال...' : 'انضمام للمكالمة'}</span>
+                          <span>معاودة الاتصال</span>
                         </button>
                       )}
 

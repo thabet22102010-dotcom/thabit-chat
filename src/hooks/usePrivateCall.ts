@@ -15,8 +15,18 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { endPrivateCall, safeDisplayName, safePhotoURL } from '../lib/chatService';
+import {
+  endPrivateCall,
+  markPrivateCallMissed,
+  refreshPrivateCallHeartbeat,
+  safeDisplayName,
+  safePhotoURL,
+} from '../lib/chatService';
+import { closeNativeCallNotifications } from '../lib/fcm';
 import type { RemotePeerMedia } from './useVoiceChannel';
+import {
+  APP_LIMITS,
+} from '../config/limits';
 import {
   DEFAULT_AUDIO_SETTINGS,
   VALIDATION_LIMITS,
@@ -124,12 +134,16 @@ export function usePrivateCall(
     >
   >(new Map());
   const speakingTimerRef = useRef<number | null>(null);
+  const heartbeatTimerRef = useRef<number | null>(null);
   const lastLocalSpeakingRef = useRef(false);
   const lastLocalSpeechAtRef = useRef(0);
   const isMutedRef = useRef(false);
   const isDeafenedRef = useRef(false);
   const wasMutedBeforeDeafenRef = useRef(false);
   const hasSeenSelfRef = useRef(false);
+  const hadRemoteParticipantRef = useRef(false);
+  const participantsRef = useRef<VoiceParticipant[]>([]);
+  const activeCallMetaRef = useRef<PrivateCall | null>(null);
   const soundboardAudioRef = useRef<HTMLAudioElement | null>(null);
   const fetchedProfileUidsRef = useRef<Set<string>>(new Set());
 
@@ -399,6 +413,10 @@ export function usePrivateCall(
       window.clearInterval(speakingTimerRef.current);
       speakingTimerRef.current = null;
     }
+    if (heartbeatTimerRef.current !== null) {
+      window.clearInterval(heartbeatTimerRef.current);
+      heartbeatTimerRef.current = null;
+    }
     if (callDocUnsubRef.current) {
       callDocUnsubRef.current();
       callDocUnsubRef.current = null;
@@ -438,6 +456,9 @@ export function usePrivateCall(
 
     lastLocalSpeakingRef.current = false;
     hasSeenSelfRef.current = false;
+    hadRemoteParticipantRef.current = false;
+    participantsRef.current = [];
+    activeCallMetaRef.current = null;
     fetchedProfileUidsRef.current.clear();
     setActiveCallMeta(null);
     setParticipants([]);
@@ -453,15 +474,31 @@ export function usePrivateCall(
 
   const leaveCall = useCallback(async () => {
     const currentId = activeCallIdRef.current;
+    const currentMeta = activeCallMetaRef.current;
+    const otherParticipants = participantsRef.current.filter((p) => p.uid !== user?.uid);
+    const hadRemote = hadRemoteParticipantRef.current;
+
     activeCallIdRef.current = null;
     setActiveCallId(null);
     cleanupLocalResources();
+
+    if (currentId) {
+      closeNativeCallNotifications(currentId).catch(() => {});
+    }
 
     if (currentId && user) {
       try {
         await deleteDoc(doc(db, 'privateCalls', currentId, 'participants', user.uid));
       } catch {
         // Ignore cleanup failure if call deleted or left
+      }
+
+      if (otherParticipants.length === 0 && (!currentMeta || currentMeta.status === 'active')) {
+        if (!hadRemote) {
+          await markPrivateCallMissed({ callId: currentId });
+        } else {
+          await endPrivateCall({ callId: currentId });
+        }
       }
     }
   }, [cleanupLocalResources, user]);
@@ -788,10 +825,10 @@ export function usePrivateCall(
   );
 
   const joinCall = useCallback(
-    async (callId: string) => {
-      if (!user) return;
+    async (callId: string): Promise<boolean> => {
+      if (!user) return false;
       setErrorMessage(null);
-      if (activeCallIdRef.current === callId) return;
+      if (activeCallIdRef.current === callId) return true;
 
       setJoiningCallId(callId);
       try {
@@ -803,16 +840,20 @@ export function usePrivateCall(
         const callSnap = await getDoc(callRef);
         if (!callSnap.exists()) {
           setErrorMessage('لم يتم العثور على هذه المكالمة.');
-          return;
+          return false;
         }
         const callData = callSnap.data() as PrivateCall;
         if (callData.status !== 'active') {
-          setErrorMessage('انتهت هذه المكالمة بالفعل.');
-          return;
+          setErrorMessage(
+            callData.status === 'declined'
+              ? 'تم رفض هذه المكالمة بالفعل.'
+              : 'انتهت هذه المكالمة بالفعل.'
+          );
+          return false;
         }
         if (!callData.invitedUids.includes(user.uid)) {
           setErrorMessage('ليس لديك إذن للانضمام إلى هذه المكالمة.');
-          return;
+          return false;
         }
 
         const participantsCol = collection(db, 'privateCalls', callId, 'participants');
@@ -820,12 +861,12 @@ export function usePrivateCall(
         const alreadyIn = currentSnap.docs.some((d) => d.id === user.uid);
         if (!alreadyIn && currentSnap.size >= VALIDATION_LIMITS.MAX_PRIVATE_CALL_PARTICIPANTS) {
           setErrorMessage('المكالمة وصلت للحد الأقصى للمشاركين (8 أشخاص).');
-          return;
+          return false;
         }
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           setErrorMessage('المتصفح لا يدعم الوصول إلى المايكروفون.');
-          return;
+          return false;
         }
 
         let stream: MediaStream;
@@ -847,7 +888,7 @@ export function usePrivateCall(
           } else {
             setErrorMessage('يرجى السماح بالوصول إلى المايكروفون لبدء المكالمة.');
           }
-          return;
+          return false;
         }
 
         localAudioStreamRef.current = stream;
@@ -855,6 +896,7 @@ export function usePrivateCall(
         isDeafenedRef.current = false;
         wasMutedBeforeDeafenRef.current = false;
         hasSeenSelfRef.current = false;
+        hadRemoteParticipantRef.current = currentSnap.docs.some((d) => d.id !== user.uid);
 
         setIsMuted(false);
         setIsDeafened(false);
@@ -880,12 +922,27 @@ export function usePrivateCall(
           stream.getTracks().forEach((t) => t.stop());
           localAudioStreamRef.current = null;
           handleFirestoreError(err, OperationType.CREATE, `privateCalls/${callId}/participants/${user.uid}`);
+          return false;
         }
 
         activeCallIdRef.current = callId;
+        activeCallMetaRef.current = callData;
         setActiveCallId(callId);
         setActiveCallMeta(callData);
         attachAudioAnalyser(user.uid, stream);
+        closeNativeCallNotifications(callId).catch(() => {});
+
+        // Refresh call updatedAt immediately & periodically so recipients verify caller is live
+        refreshPrivateCallHeartbeat({ callId });
+        heartbeatTimerRef.current = window.setInterval(() => {
+          if (activeCallIdRef.current !== callId) return;
+          const sorted = participantsRef.current
+            .map((p) => p.uid)
+            .sort();
+          if (sorted.length === 0 || sorted[0] === user.uid || activeCallMetaRef.current?.creatorId === user.uid) {
+            refreshPrivateCallHeartbeat({ callId });
+          }
+        }, APP_LIMITS.CALL_HEARTBEAT_INTERVAL_MS);
 
         callDocUnsubRef.current = onSnapshot(
           callRef,
@@ -895,8 +952,19 @@ export function usePrivateCall(
               return;
             }
             const nextCall = snap.data() as PrivateCall;
-            if (nextCall.status === 'ended') {
-              setErrorMessage('تم إنهاء المكالمة.');
+            activeCallMetaRef.current = nextCall;
+            if (
+              nextCall.status === 'ended' ||
+              nextCall.status === 'declined' ||
+              nextCall.status === 'missed'
+            ) {
+              setErrorMessage(
+                nextCall.status === 'declined'
+                  ? 'تم رفض المكالمة من الطرف الآخر.'
+                  : nextCall.status === 'missed'
+                  ? 'انتهت محاولة الاتصال دون رد.'
+                  : 'تم إنهاء المكالمة.'
+              );
               leaveCall();
               return;
             }
@@ -948,6 +1016,11 @@ export function usePrivateCall(
           participantsCol,
           (snapshot) => {
             const list = snapshot.docs.map((d) => d.data() as VoiceParticipant);
+            participantsRef.current = list;
+            if (list.some((p) => p.uid !== user.uid)) {
+              hadRemoteParticipantRef.current = true;
+            }
+
             const selfPresent = list.some((p) => p.uid === user.uid);
             if (selfPresent) {
               hasSeenSelfRef.current = true;
@@ -977,6 +1050,8 @@ export function usePrivateCall(
             }
           }
         );
+
+        return true;
       } finally {
         setJoiningCallId(null);
       }
@@ -1305,7 +1380,15 @@ export function usePrivateCall(
     const handlePageHide = () => {
       const currentId = activeCallIdRef.current;
       if (currentId && user) {
+        const otherParticipants = participantsRef.current.filter((p) => p.uid !== user.uid);
+        const hadRemote = hadRemoteParticipantRef.current;
         deleteDoc(doc(db, 'privateCalls', currentId, 'participants', user.uid)).catch(() => {});
+        if (otherParticipants.length === 0) {
+          updateDoc(doc(db, 'privateCalls', currentId), {
+            status: hadRemote ? 'ended' : 'missed',
+            updatedAt: serverTimestamp(),
+          }).catch(() => {});
+        }
       }
     };
     window.addEventListener('pagehide', handlePageHide);

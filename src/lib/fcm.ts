@@ -157,3 +157,26 @@ export async function showNativeCallNotification(params: {
     // Ignore unsupported constructors
   }
 }
+
+export async function closeNativeCallNotifications(callId?: string): Promise<void> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(
+      registrations.map(async (reg) => {
+        if (!('getNotifications' in reg)) return;
+        const notifs = await reg.getNotifications(
+          callId ? { tag: `call_${callId}` } : undefined
+        );
+        notifs.forEach((n) => {
+          const dataCallId = (n.data as { callId?: string } | undefined)?.callId;
+          if (!callId || n.tag === `call_${callId}` || dataCallId === callId) {
+            n.close();
+          }
+        });
+      })
+    );
+  } catch {
+    // Ignore unsupported SW getNotifications
+  }
+}
