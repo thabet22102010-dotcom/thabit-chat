@@ -3,6 +3,7 @@ import {
   ArrowRightLeft,
   Ban,
   Check,
+  Clock,
   Copy,
   Crown,
   EyeOff,
@@ -12,10 +13,12 @@ import {
   Headphones,
   Image,
   Link2,
+  Loader2,
   Lock,
   Mic,
   MicOff,
   Music,
+  Pencil,
   Phone,
   PhoneOff,
   Play,
@@ -36,7 +39,12 @@ import {
 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { toReadableArabicError } from '../lib/firebase';
-import { buildProfileLink } from '../lib/chatService';
+import {
+  buildProfileLink,
+  formatArabicDateTime,
+  getNextNumericIdChangeDate,
+  normalizeIdentifierText,
+} from '../lib/chatService';
 import { compressImageToDataUrl, playAudioDataUrl, processSoundClipFile } from '../lib/mediaUtils';
 import {
   SERVER_COLOR_PALETTE,
@@ -877,6 +885,7 @@ export const ProfileCardModal: React.FC<{
   hasPendingIncoming?: boolean;
   onAddFriend: () => Promise<void>;
   onAcceptRequest?: () => Promise<void>;
+  onOpenChangeNumericId?: () => void;
   onStartPrivateCall?: () => Promise<void>;
   onBlock: () => Promise<void>;
   onUnblock: () => Promise<void>;
@@ -891,6 +900,7 @@ export const ProfileCardModal: React.FC<{
   hasPendingIncoming,
   onAddFriend,
   onAcceptRequest,
+  onOpenChangeNumericId,
   onStartPrivateCall,
   onBlock,
   onUnblock,
@@ -908,6 +918,7 @@ export const ProfileCardModal: React.FC<{
 
   const displayId = profile.numericId || profile.uid;
   const link = buildProfileLink(displayId);
+  const nextIdChangeDate = isSelf ? getNextNumericIdChangeDate(profile) : null;
 
   return (
     <BaseModal title="بطاقة الملف الشخصي" onClose={onClose}>
@@ -923,21 +934,41 @@ export const ProfileCardModal: React.FC<{
         </div>
 
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2">
-            <div className="min-w-0">
-              <span className="block text-[10px] font-semibold text-slate-500">آي دي الملف (10 أرقام)</span>
-              <code className="text-xs font-mono font-bold" dir="ltr">{displayId}</code>
+          <div className="rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="block text-[10px] font-semibold text-slate-500">آي دي الملف (10 أرقام)</span>
+                <code className="text-xs font-mono font-bold" dir="ltr">{displayId}</code>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isSelf && onOpenChangeNumericId && (
+                  <button
+                    type="button"
+                    onClick={onOpenChangeNumericId}
+                    className="inline-flex items-center gap-1 rounded-lg bg-violet-500/10 px-2.5 py-1.5 text-xs font-semibold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20 cursor-pointer"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>تغيير المعرّف</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(displayId);
+                    onNotify('تم نسخ الآي دي الرقمي');
+                  }}
+                  className="rounded-lg bg-indigo-500/10 px-2.5 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 cursor-pointer"
+                >
+                  نسخ الرقم
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await navigator.clipboard.writeText(displayId);
-                onNotify('تم نسخ الآي دي الرقمي');
-              }}
-              className="rounded-lg bg-indigo-500/10 px-2.5 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 cursor-pointer"
-            >
-              نسخ الرقم
-            </button>
+            {isSelf && nextIdChangeDate && (
+              <p className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+                <Clock className="h-3 w-3 shrink-0" />
+                <span>موعد التغيير القادم: {formatArabicDateTime(nextIdChangeDate)}</span>
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2">
@@ -1096,6 +1127,232 @@ export const ProfileCardModal: React.FC<{
               )
             )}
           </div>
+        )}
+      </div>
+    </BaseModal>
+  );
+};
+
+/* ---------------- Change 10-Digit Numeric ID Modal (30-Day Cooldown) ---------------- */
+export const ChangeNumericIdModal: React.FC<{
+  userProfile: UserProfile;
+  onCheckAvailability: (rawId: string) => Promise<{
+    available: boolean;
+    normalized: string;
+    reason?: string;
+  }>;
+  onSubmitNewId: (newId: string) => Promise<void>;
+  onClose: () => void;
+}> = ({ userProfile, onCheckAvailability, onSubmitNewId, onClose }) => {
+  const [digitsInput, setDigitsInput] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [availabilityStatus, setAvailabilityStatus] = useState<{
+    checkedId: string;
+    available: boolean;
+    message: string;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const currentNumericId = userProfile.numericId || '';
+  const nextChangeDate = getNextNumericIdChangeDate(userProfile);
+  const isCooldownActive = nextChangeDate !== null;
+
+  const handleInputChange = (raw: string) => {
+    const normalized = normalizeIdentifierText(raw).replace(/[^0-9]/g, '').slice(0, 10);
+    setDigitsInput(normalized);
+    setError(null);
+    if (availabilityStatus && availabilityStatus.checkedId !== normalized) {
+      setAvailabilityStatus(null);
+    }
+  };
+
+  const runAvailabilityCheck = async (): Promise<boolean> => {
+    if (!VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(digitsInput)) {
+      setError('يجب أن يتكوّن المعرّف الجديد من 10 أرقام فقط.');
+      return false;
+    }
+    setChecking(true);
+    setError(null);
+    try {
+      const res = await onCheckAvailability(digitsInput);
+      if (res.available) {
+        setAvailabilityStatus({
+          checkedId: res.normalized,
+          available: true,
+          message: 'هذا المعرّف متاح ويمكنك استخدامه ✓',
+        });
+        return true;
+      } else {
+        setAvailabilityStatus({
+          checkedId: res.normalized,
+          available: false,
+          message: res.reason || 'هذا المعرّف مستعمل عند مستخدم آخر.',
+        });
+        return false;
+      }
+    } catch (err) {
+      setError(toReadableArabicError(err, 'تعذّر التحقق من توفر المعرّف.'));
+      return false;
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isCooldownActive || saving || checking) return;
+    if (!VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(digitsInput)) {
+      setError('يجب كتابة معرّف جديد مكوّن من 10 أرقام فقط.');
+      return;
+    }
+
+    setError(null);
+    const isAvailable =
+      availabilityStatus?.checkedId === digitsInput
+        ? availabilityStatus.available
+        : await runAvailabilityCheck();
+
+    if (!isAvailable) return;
+
+    setSaving(true);
+    try {
+      await onSubmitNewId(digitsInput);
+      onClose();
+    } catch (err) {
+      setError(toReadableArabicError(err, 'تعذّر تغيير المعرّف.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <BaseModal title="تغيير المعرّف الرقمي" onClose={onClose}>
+      <div className="space-y-4">
+        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-3 flex items-center justify-between gap-3">
+          <div>
+            <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              معرّفك الحالي
+            </span>
+            <code dir="ltr" className="text-sm font-mono font-bold tracking-widest text-indigo-600 dark:text-indigo-400">
+              {currentNumericId}
+            </code>
+          </div>
+          <span className="rounded-lg bg-slate-200 dark:bg-white/10 px-2.5 py-1 text-[10px] font-bold text-slate-700 dark:text-slate-300">
+            مرة كل 30 يومًا
+          </span>
+        </div>
+
+        {isCooldownActive && nextChangeDate ? (
+          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 space-y-2">
+            <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-bold text-xs">
+              <Clock className="h-4 w-4 shrink-0" />
+              <span>لا يمكنك تغيير المعرّف حاليًا</span>
+            </div>
+            <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+              يُسمح بتغيير المعرّف مرة واحدة فقط كل 30 يومًا.
+            </p>
+            <div className="rounded-lg bg-white/70 dark:bg-[#0B0E14] px-3 py-2 border border-amber-500/20">
+              <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                موعد التغيير القادم
+              </span>
+              <p className="text-xs font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+                {formatArabicDateTime(nextChangeDate)}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="new-numeric-id-input"
+                  className="text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  المعرّف الجديد (10 أرقام فقط)
+                </label>
+                <span
+                  className={`text-[11px] font-mono font-bold ${
+                    digitsInput.length === 10
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  {digitsInput.length}/10
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  id="new-numeric-id-input"
+                  type="text"
+                  inputMode="numeric"
+                  dir="ltr"
+                  value={digitsInput}
+                  onChange={(e) => handleInputChange(e.target.value)}
+                  placeholder="مثال: 1234567890"
+                  maxLength={10}
+                  autoFocus
+                  className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5 text-sm font-mono font-bold tracking-widest text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                <button
+                  type="button"
+                  disabled={checking || digitsInput.length !== 10}
+                  onClick={() => runAvailabilityCheck()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {checking ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
+                  <span>فحص التوفر</span>
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                أدخل 10 أرقام إنجليزية فقط. بعد الحفظ لن تتمكن من تغيير المعرّف مرة أخرى إلا بعد 30 يومًا.
+              </p>
+            </div>
+
+            {availabilityStatus && availabilityStatus.checkedId === digitsInput && (
+              <p
+                role="status"
+                className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                  availabilityStatus.available
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    : 'border-red-500/30 bg-red-500/10 text-red-500'
+                }`}
+              >
+                {availabilityStatus.message}
+              </p>
+            )}
+
+            {error && (
+              <p
+                role="alert"
+                className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-500"
+              >
+                {error}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-slate-200 dark:border-white/10 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={saving || checking || digitsInput.length !== 10}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+              >
+                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{saving ? 'جارٍ الحفظ...' : 'حفظ المعرّف الجديد'}</span>
+              </button>
+            </div>
+          </form>
         )}
       </div>
     </BaseModal>

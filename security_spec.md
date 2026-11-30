@@ -2,9 +2,9 @@
 
 ## 1. Data Invariants
 
-1. **Public Profile, Presence & Permanent Immutable 10-Digit Numeric ID Integrity**:
-   - `/users/{userId}` stores only public display fields (`uid`, `displayName`, `photoURL`, `numericId`, `createdAt`, `updatedAt`) with zero email/PII fields.
-   - `numericId` must strictly match `^[0-9]{10}$` (10 digits, never a URL) and is permanently immutable once assigned.
+1. **Public Profile, Presence & 10-Digit Numeric ID Integrity**:
+   - `/users/{userId}` stores only public display fields (`uid`, `displayName`, `photoURL`, `numericId`, `numericIdChangedAt`, `createdAt`, `updatedAt`) with zero email/PII fields.
+   - `numericId` must strictly match `^[0-9]{10}$` (10 digits, never a URL) and can only be changed by the account owner at most once every 30 days (`numericIdChangedAt`), atomically swapping `/numericIds/{numericId}`.
    - `/presence/{userId}` restricts writes to `isOwner(userId)` and allows exact-ID `get` only (`allow list: if false`).
 
 2. **Private Settings (Fixed App Name `ثابت شات`), Audio Settings, Blocks & FCM Isolation**:

@@ -6,6 +6,7 @@ import {
   BellRing,
   Camera,
   Check,
+  Clock,
   Copy,
   Hash,
   Image as ImageIcon,
@@ -16,6 +17,7 @@ import {
   Moon,
   Music,
   Palette,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -34,7 +36,11 @@ import {
 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { compressImageToDataUrl, playAudioDataUrl, processSoundClipFile } from '../lib/mediaUtils';
-import { buildProfileLink } from '../lib/chatService';
+import {
+  buildProfileLink,
+  formatArabicDateTime,
+  getNextNumericIdChangeDate,
+} from '../lib/chatService';
 import {
   BACKGROUND_PRESETS,
   DEFAULT_APP_SETTINGS,
@@ -83,6 +89,7 @@ interface SettingsViewProps {
   onAddSound: (title: string, audioDataUrl: string, durationSec: number) => Promise<void>;
   onDeleteSound: (soundId: string) => Promise<void>;
   onOpenProfilePreview: (numericIdOrUid: string) => void;
+  onOpenChangeNumericId: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -115,6 +122,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onAddSound,
   onDeleteSound,
   onOpenProfilePreview,
+  onOpenChangeNumericId,
   onNotify,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('account');
@@ -197,6 +205,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const numericId = userProfile?.numericId || '';
   const profileLink = buildProfileLink(numericId || user.uid);
+  const nextIdChangeDate = getNextNumericIdChangeDate(userProfile);
 
   const blockedUsers = blocks.filter((b) => b.category === 'user');
   const blockedFriends = blocks.filter((b) => b.category === 'friend');
@@ -488,27 +497,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {/* 1. Permanent Immutable 10-Digit Numeric ID */}
+                  {/* 1. 10-Digit Numeric ID (Custom Change Once Every 30 Days) */}
                   <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
                         <Hash className="h-3.5 w-3.5" />
                         <span>1. آي دي الملف الشخصي (10 أرقام فقط)</span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!numericId) return;
-                          await navigator.clipboard.writeText(numericId);
-                          setCopiedNumericId(true);
-                          onNotify('تم نسخ الآي دي الرقمي (10 أرقام)');
-                          setTimeout(() => setCopiedNumericId(false), 2000);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 cursor-pointer"
-                      >
-                        {copiedNumericId ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                        <span>{copiedNumericId ? 'تم النسخ' : 'نسخ الرقم'}</span>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={onOpenChangeNumericId}
+                          className="inline-flex items-center gap-1 rounded-lg bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20 cursor-pointer"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          <span>تغيير المعرّف</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!numericId) return;
+                            await navigator.clipboard.writeText(numericId);
+                            setCopiedNumericId(true);
+                            onNotify('تم نسخ الآي دي الرقمي (10 أرقام)');
+                            setTimeout(() => setCopiedNumericId(false), 2000);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 cursor-pointer"
+                        >
+                          {copiedNumericId ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                          <span>{copiedNumericId ? 'تم النسخ' : 'نسخ الرقم'}</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5">
@@ -516,16 +535,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         dir="ltr"
                         className="text-sm font-mono font-bold tracking-widest text-slate-900 dark:text-white select-all"
                       >
-                        {numericId || 'جارٍ التوليد...'}
+                        {numericId || '—'}
                       </code>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-200 dark:bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 shrink-0">
-                        <Lock className="h-3 w-3" />
-                        <span>ثابت</span>
-                      </span>
+                      {nextIdChangeDate ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300 shrink-0">
+                          <Clock className="h-3 w-3" />
+                          <span>كل 30 يومًا</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                          <Check className="h-3 w-3" />
+                          <span>متاح للتغيير</span>
+                        </span>
+                      )}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      آي دي دائم وثابت مكوّن من 10 أرقام فقط — لا يمكن تغييره أو تعديله مطلقًا.
-                    </p>
+                    {nextIdChangeDate ? (
+                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        <span>موعد التغيير القادم: {formatArabicDateTime(nextIdChangeDate)}</span>
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        آي دي مكوّن من 10 أرقام فقط — يمكنك اختياره وتغييره مرة واحدة كل 30 يومًا.
+                      </p>
+                    )}
                   </div>
 
                   {/* 2. Separate Profile Link */}

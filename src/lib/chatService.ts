@@ -6,10 +6,12 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   increment,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -20,6 +22,7 @@ import { base64ToBlob, type PreparedChunkedMedia } from './mediaUtils';
 import type { ParsedMediaLink } from './musicUtils';
 import {
   FIXED_APP_NAME,
+  NUMERIC_ID_CHANGE_COOLDOWN_MS,
   VALIDATION_LIMITS,
   type AppSettings,
   type AudioSettings,
@@ -36,6 +39,7 @@ import {
   type ServerInvite,
   type ServerMusicState,
   type TextChannel,
+  type UserFriend,
   type UserMembership,
   type UserProfile,
 } from '../types/chat';
@@ -195,92 +199,332 @@ export function safePhotoURL(user: User, profile?: UserProfile | null): string {
   return (profile?.photoURL ?? user.photoURL ?? '').slice(0, VALIDATION_LIMITS.PHOTO_URL_MAX_LEN);
 }
 
-async function claimUniqueNumericId(): Promise<string> {
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const candidate = generateTenDigitId();
-    const indexSnap = await getDoc(doc(db, 'numericIds', candidate));
-    if (!indexSnap.exists()) {
-      return candidate;
-    }
+export function formatArabicDateTime(date: Date): string {
+  try {
+    return new Intl.DateTimeFormat('ar-EG', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date);
+  } catch {
+    return date.toLocaleString();
   }
-  throw new Error('تعذّر تخصيص معرّف رقمي فريد حاليًا، حاول مجددًا.');
 }
 
-export async function syncUserProfile(user: User): Promise<UserProfile> {
+export function getNextNumericIdChangeDate(profile?: UserProfile | null): Date | null {
+  const ts = profile?.numericIdChangedAt;
+  if (!ts || typeof ts.toMillis !== 'function') return null;
+  const nextMs = ts.toMillis() + NUMERIC_ID_CHANGE_COOLDOWN_MS;
+  return nextMs > Date.now() ? new Date(nextMs) : null;
+}
+
+const inflightProfileSyncs = new Map<string, Promise<UserProfile>>();
+
+async function getDocFresh(ref: ReturnType<typeof doc>) {
+  try {
+    return await getDocFromServer(ref);
+  } catch {
+    return await getDoc(ref);
+  }
+}
+
+async function syncUserProfileInternal(user: User): Promise<UserProfile> {
   const userPath = `users/${user.uid}`;
   const userRef = doc(db, 'users', user.uid);
   const fallbackName = safeDisplayName(user);
   const fallbackPhoto = safePhotoURL(user);
 
   try {
-    const snap = await getDoc(userRef);
-    if (!snap.exists()) {
-      const numericId = await claimUniqueNumericId();
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'numericIds', numericId), {
-        numericId,
-        uid: user.uid,
-        updatedAt: serverTimestamp(),
-      });
-      batch.set(userRef, {
-        uid: user.uid,
-        numericId,
-        displayName: fallbackName,
-        photoURL: fallbackPhoto,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      await batch.commit();
-      return {
-        uid: user.uid,
-        numericId,
-        displayName: fallbackName,
-        photoURL: fallbackPhoto,
-        createdAt: null,
-        updatedAt: null,
-      };
+    const fallbackResult = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(userRef);
+
+      if (!snap.exists()) {
+        let numericId = '';
+        for (let attempt = 0; attempt < 15; attempt++) {
+          const candidate = generateTenDigitId();
+          const idxSnap = await tx.get(doc(db, 'numericIds', candidate));
+          if (!idxSnap.exists()) {
+            numericId = candidate;
+            break;
+          }
+        }
+        if (!numericId) {
+          throw new Error('تعذّر تخصيص معرّف رقمي فريد حاليًا، حاول مجددًا.');
+        }
+
+        tx.set(doc(db, 'numericIds', numericId), {
+          numericId,
+          uid: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+        tx.set(userRef, {
+          uid: user.uid,
+          numericId,
+          displayName: fallbackName,
+          photoURL: fallbackPhoto,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return {
+          uid: user.uid,
+          numericId,
+          displayName: fallbackName,
+          photoURL: fallbackPhoto,
+          createdAt: null,
+          updatedAt: null,
+        } satisfies UserProfile;
+      }
+
+      const existing = snap.data() as UserProfile;
+      let numericId = existing.numericId;
+
+      if (!numericId || !VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(numericId)) {
+        let chosen = '';
+        for (let attempt = 0; attempt < 15; attempt++) {
+          const candidate = generateTenDigitId();
+          const idxSnap = await tx.get(doc(db, 'numericIds', candidate));
+          if (!idxSnap.exists()) {
+            chosen = candidate;
+            break;
+          }
+        }
+        if (!chosen) {
+          throw new Error('تعذّر تخصيص معرّف رقمي فريد حاليًا، حاول مجددًا.');
+        }
+        numericId = chosen;
+        tx.set(doc(db, 'numericIds', numericId), {
+          numericId,
+          uid: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+        tx.update(userRef, {
+          numericId,
+          displayName: existing.displayName || fallbackName,
+          photoURL: existing.photoURL ?? fallbackPhoto,
+          updatedAt: serverTimestamp(),
+        });
+        return {
+          ...existing,
+          numericId,
+          displayName: existing.displayName || fallbackName,
+          photoURL: existing.photoURL ?? fallbackPhoto,
+        };
+      }
+
+      // Ensure numericIds index exists for this user's numericId
+      const idxRef = doc(db, 'numericIds', numericId);
+      const idxSnap = await tx.get(idxRef);
+      if (!idxSnap.exists()) {
+        tx.set(idxRef, {
+          numericId,
+          uid: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      return existing;
+    });
+
+    // Confirm server snapshot after transaction commits so numericId is guaranteed persisted
+    try {
+      const serverSnap = await getDocFromServer(userRef);
+      if (serverSnap.exists()) {
+        const persisted = serverSnap.data() as UserProfile;
+        if (persisted.numericId && VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(persisted.numericId)) {
+          return persisted;
+        }
+      }
+    } catch {
+      // Transaction succeeded atomically against server; fall back to transaction payload
     }
 
-    const existing = snap.data() as UserProfile;
-    let numericId = existing.numericId;
-
-    if (!numericId || !VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(numericId)) {
-      numericId = await claimUniqueNumericId();
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'numericIds', numericId), {
-        numericId,
-        uid: user.uid,
-        updatedAt: serverTimestamp(),
-      });
-      batch.update(userRef, {
-        numericId,
-        displayName: existing.displayName || fallbackName,
-        photoURL: existing.photoURL ?? fallbackPhoto,
-        updatedAt: serverTimestamp(),
-      });
-      await batch.commit();
-      return {
-        ...existing,
-        numericId,
-        displayName: existing.displayName || fallbackName,
-        photoURL: existing.photoURL ?? fallbackPhoto,
-      };
-    }
-
-    // Ensure numericIds index exists for this user's numericId
-    const idxRef = doc(db, 'numericIds', numericId);
-    const idxSnap = await getDoc(idxRef);
-    if (!idxSnap.exists()) {
-      await setDoc(idxRef, {
-        numericId,
-        uid: user.uid,
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    return existing;
+    return fallbackResult;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, userPath);
+  }
+}
+
+export async function syncUserProfile(user: User): Promise<UserProfile> {
+  const active = inflightProfileSyncs.get(user.uid);
+  if (active) return active;
+
+  const promise = syncUserProfileInternal(user).finally(() => {
+    inflightProfileSyncs.delete(user.uid);
+  });
+  inflightProfileSyncs.set(user.uid, promise);
+  return promise;
+}
+
+export async function checkNumericIdAvailability(params: {
+  rawInput: string;
+  currentUid: string;
+  currentNumericId?: string;
+}): Promise<{ available: boolean; normalized: string; reason?: string }> {
+  const normalized = normalizeIdentifierText(params.rawInput).replace(/[\s\-_]+/g, '');
+  if (!VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(normalized)) {
+    return {
+      available: false,
+      normalized,
+      reason: 'يجب أن يتكوّن المعرّف من 10 أرقام إنجليزية فقط.',
+    };
+  }
+  if (params.currentNumericId && normalized === params.currentNumericId) {
+    return {
+      available: false,
+      normalized,
+      reason: 'هذا هو معرّفك الحالي بالفعل.',
+    };
+  }
+
+  try {
+    const snap = await getDocFresh(doc(db, 'numericIds', normalized));
+    if (snap.exists() && snap.data().uid !== params.currentUid) {
+      return {
+        available: false,
+        normalized,
+        reason: 'هذا المعرّف مستعمل بالفعل عند مستخدم آخر، اختر رقمًا مختلفًا.',
+      };
+    }
+    return { available: true, normalized };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `numericIds/${normalized}`);
+  }
+}
+
+export async function changeUserNumericId(params: {
+  user: User;
+  newNumericIdInput: string;
+  activeServerIds?: string[];
+}): Promise<UserProfile> {
+  const normalized = normalizeIdentifierText(params.newNumericIdInput).replace(/[\s\-_]+/g, '');
+  if (!VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(normalized)) {
+    throw new Error('يجب أن يتكوّن المعرّف الجديد من 10 أرقام فقط (بدون حروف أو رموز).');
+  }
+
+  const userRef = doc(db, 'users', params.user.uid);
+  const newIdxRef = doc(db, 'numericIds', normalized);
+
+  try {
+    const result = await runTransaction(db, async (tx) => {
+      const userSnap = await tx.get(userRef);
+      if (!userSnap.exists()) {
+        throw new Error('لم يتم العثور على ملفك الشخصي. يرجى إعادة تحميل الصفحة.');
+      }
+
+      const existing = userSnap.data() as UserProfile;
+      if (existing.numericId === normalized) {
+        throw new Error('هذا هو معرّفك الحالي بالفعل.');
+      }
+
+      const nextAllowed = getNextNumericIdChangeDate(existing);
+      if (nextAllowed) {
+        throw new Error(
+          `يُسمح بتغيير المعرّف مرة واحدة كل 30 يومًا. موعد التغيير القادم: ${formatArabicDateTime(nextAllowed)}`
+        );
+      }
+
+      const newIdxSnap = await tx.get(newIdxRef);
+      if (newIdxSnap.exists() && newIdxSnap.data().uid !== params.user.uid) {
+        throw new Error('هذا المعرّف مستعمل بالفعل عند مستخدم آخر، اختر رقمًا آخر.');
+      }
+
+      let oldIdxRef: ReturnType<typeof doc> | null = null;
+      let shouldDeleteOldIdx = false;
+      if (
+        existing.numericId &&
+        VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(existing.numericId) &&
+        existing.numericId !== normalized
+      ) {
+        oldIdxRef = doc(db, 'numericIds', existing.numericId);
+        const oldIdxSnap = await tx.get(oldIdxRef);
+        shouldDeleteOldIdx = Boolean(oldIdxSnap.exists() && oldIdxSnap.data().uid === params.user.uid);
+      }
+
+      if (shouldDeleteOldIdx && oldIdxRef) {
+        tx.delete(oldIdxRef);
+      }
+
+      tx.set(newIdxRef, {
+        numericId: normalized,
+        uid: params.user.uid,
+        updatedAt: serverTimestamp(),
+      });
+
+      tx.update(userRef, {
+        numericId: normalized,
+        numericIdChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      return {
+        ...existing,
+        numericId: normalized,
+      } satisfies UserProfile;
+    });
+
+    if (params.activeServerIds && params.activeServerIds.length > 0) {
+      await Promise.all(
+        params.activeServerIds.map((srvId) =>
+          updateDoc(doc(db, 'servers', srvId, 'members', params.user.uid), {
+            numericId: normalized,
+          }).catch(() => {})
+        )
+      );
+    }
+
+    try {
+      const freshSnap = await getDocFromServer(userRef);
+      if (freshSnap.exists()) {
+        return freshSnap.data() as UserProfile;
+      }
+    } catch {
+      // Fallback to transaction result
+    }
+    return result;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('10 أرقام') ||
+        error.message.includes('معرّفك الحالي') ||
+        error.message.includes('كل 30 يومًا') ||
+        error.message.includes('مستعمل بالفعل') ||
+        error.message.includes('ملفك الشخصي'))
+    ) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, `users/${params.user.uid}`);
+  }
+}
+
+export async function refreshFriendProfile(params: {
+  uid: string;
+  friend: UserFriend;
+}): Promise<void> {
+  const userSnap = await getDocFresh(doc(db, 'users', params.friend.uid));
+  if (!userSnap.exists()) return;
+  const fresh = userSnap.data() as UserProfile;
+  const nextName = (fresh.displayName || params.friend.displayName).slice(
+    0,
+    VALIDATION_LIMITS.DISPLAY_NAME_MAX_LEN
+  );
+  const nextPhoto = (fresh.photoURL ?? params.friend.photoURL ?? '').slice(
+    0,
+    VALIDATION_LIMITS.PHOTO_URL_MAX_LEN
+  );
+  const nextNumeric = fresh.numericId || params.friend.numericId;
+
+  if (
+    nextNumeric !== params.friend.numericId ||
+    nextName !== params.friend.displayName ||
+    nextPhoto !== params.friend.photoURL
+  ) {
+    await updateDoc(doc(db, 'users', params.uid, 'friends', params.friend.uid), {
+      ...(nextNumeric ? { numericId: nextNumeric } : {}),
+      displayName: nextName,
+      photoURL: nextPhoto,
+    }).catch(() => {});
   }
 }
 
@@ -293,8 +537,9 @@ export async function resolveUserTarget(rawInput: string): Promise<UserProfile |
 
   try {
     let targetUid = cleaned;
-    if (VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(cleaned)) {
-      const idxSnap = await getDoc(doc(db, 'numericIds', cleaned));
+    const isNumericLookup = VALIDATION_LIMITS.NUMERIC_ID_PATTERN.test(cleaned);
+    if (isNumericLookup) {
+      const idxSnap = await getDocFresh(doc(db, 'numericIds', cleaned));
       if (!idxSnap.exists()) return null;
       targetUid = String(idxSnap.data().uid || '');
     }
@@ -303,9 +548,13 @@ export async function resolveUserTarget(rawInput: string): Promise<UserProfile |
       return null;
     }
 
-    const userSnap = await getDoc(doc(db, 'users', targetUid));
+    const userSnap = await getDocFresh(doc(db, 'users', targetUid));
     if (!userSnap.exists()) return null;
-    return userSnap.data() as UserProfile;
+    const profile = userSnap.data() as UserProfile;
+    if (isNumericLookup && profile.numericId && profile.numericId !== cleaned) {
+      return null;
+    }
+    return profile;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `users/${cleaned}`);
   }

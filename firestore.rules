@@ -136,10 +136,11 @@ service cloud.firestore {
     // --- Entity Validation Blueprints ---
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'numericId', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'numericId', 'numericIdChangedAt', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
         isValidId(data.uid) &&
         data.uid == request.auth.uid &&
         (!data.keys().hasAny(['numericId']) || isValidNumericId(data.numericId)) &&
+        (!data.keys().hasAny(['numericIdChangedAt']) || data.numericIdChangedAt is timestamp) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
         data.photoURL is string && data.photoURL.size() <= 250000 &&
         data.createdAt is timestamp &&
@@ -763,7 +764,10 @@ service cloud.firestore {
         incoming().uid == request.auth.uid &&
         incoming().updatedAt == request.time;
       allow update: if false;
-      allow delete: if false;
+      allow delete: if isVerifiedUser() && isValidNumericId(numericId) &&
+        existing().uid == request.auth.uid &&
+        existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.numericId != numericId;
     }
 
     match /users/{userId} {
@@ -771,6 +775,7 @@ service cloud.firestore {
       allow list: if false;
       allow create: if isVerifiedUser() && isValidId(userId) && isOwner(userId) &&
         isValidUserProfile(incoming()) &&
+        !incoming().keys().hasAny(['numericIdChangedAt']) &&
         incoming().uid == userId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
@@ -796,9 +801,22 @@ service cloud.firestore {
           (
             !existing().keys().hasAny(['numericId']) &&
             incoming().keys().hasAny(['numericId']) &&
+            !incoming().keys().hasAny(['numericIdChangedAt']) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'numericId', 'updatedAt']) &&
             existsAfter(/databases/$(database)/documents/numericIds/$(incoming().numericId)) &&
             getAfter(/databases/$(database)/documents/numericIds/$(incoming().numericId)).data.uid == userId
+          ) ||
+          (
+            existing().keys().hasAny(['numericId']) &&
+            incoming().keys().hasAll(['numericId', 'numericIdChangedAt']) &&
+            incoming().numericId != existing().numericId &&
+            incoming().numericIdChangedAt == request.time &&
+            (!existing().keys().hasAny(['numericIdChangedAt']) ||
+              request.time >= existing().numericIdChangedAt + duration.value(30, 'd')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['numericId', 'numericIdChangedAt', 'updatedAt']) &&
+            existsAfter(/databases/$(database)/documents/numericIds/$(incoming().numericId)) &&
+            getAfter(/databases/$(database)/documents/numericIds/$(incoming().numericId)).data.uid == userId &&
+            !existsAfter(/databases/$(database)/documents/numericIds/$(existing().numericId))
           )
         );
       allow delete: if false;
@@ -876,7 +894,13 @@ service cloud.firestore {
           ) &&
           existsAfter(/databases/$(database)/documents/users/$(friendId)/friends/$(userId)) &&
           !existsAfter(/databases/$(database)/documents/friendRequests/$(incoming().dmId));
-        allow update: if false;
+        allow update: if isVerifiedUser() && isValidId(userId) && isValidId(friendId) &&
+          isOwner(userId) &&
+          isValidUserFriend(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().dmId == existing().dmId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['numericId', 'displayName', 'photoURL']);
         allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(friendId) &&
           (isOwner(userId) || isOwner(friendId));
       }
@@ -1353,7 +1377,13 @@ service cloud.firestore {
           isValidServerMember(incoming()) &&
           incoming().uid == existing().uid &&
           incoming().joinedAt == existing().joinedAt &&
-          (!existing().keys().hasAny(['numericId']) || (incoming().keys().hasAny(['numericId']) && incoming().numericId == existing().numericId)) &&
+          (
+            !incoming().diff(existing()).affectedKeys().hasAny(['numericId']) ||
+            (memberId == request.auth.uid &&
+              incoming().keys().hasAny(['numericId']) &&
+              exists(/databases/$(database)/documents/users/$(memberId)) &&
+              incoming().numericId == get(/databases/$(database)/documents/users/$(memberId)).data.numericId)
+          ) &&
           (
             (isServerOwner(serverId) &&
               memberId != request.auth.uid &&
@@ -1365,7 +1395,7 @@ service cloud.firestore {
               (
                 (isServerOwner(serverId) &&
                   (
-                    (memberId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL'])) ||
+                    (memberId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'numericId'])) ||
                     (memberId != request.auth.uid &&
                       existing().role != 'owner' &&
                       incoming().diff(existing()).affectedKeys().hasOnly([
@@ -1391,6 +1421,7 @@ service cloud.firestore {
                   incoming().diff(existing()).affectedKeys().hasOnly([
                     'displayName',
                     'photoURL',
+                    'numericId',
                     'pendingVoiceMoveChannelId',
                     'pendingVoiceMoveChannelName',
                     'pendingVoiceMoveNonce'

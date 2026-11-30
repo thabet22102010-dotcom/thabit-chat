@@ -3,6 +3,9 @@ import { APP_LIMITS } from '../config/limits';
 
 export const FIXED_APP_NAME = 'ثابت شات' as const;
 
+export const NUMERIC_ID_CHANGE_COOLDOWN_DAYS = 30;
+export const NUMERIC_ID_CHANGE_COOLDOWN_MS = NUMERIC_ID_CHANGE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+
 export const VALIDATION_LIMITS = {
   ...APP_LIMITS,
   ID_PATTERN: /^[a-zA-Z0-9_-]+$/,
@@ -90,6 +93,7 @@ export type BlockCategory = 'user' | 'friend';
 export interface UserProfile {
   uid: string;
   numericId?: string;
+  numericIdChangedAt?: Timestamp | null;
   displayName: string;
   photoURL: string;
   createdAt: Timestamp | null;

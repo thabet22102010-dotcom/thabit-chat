@@ -77,6 +77,8 @@ import {
   banMember,
   blockServer,
   blockUser,
+  changeUserNumericId,
+  checkNumericIdAvailability,
   clearServerActivePresence,
   createChannel,
   createNewInvite,
@@ -102,6 +104,7 @@ import {
   markTargetRead,
   moveMemberToVoiceChannel,
   playOrQueueServerMusic,
+  refreshFriendProfile,
   rejoinKickedServer,
   removeFriend,
   removeStaleMembership,
@@ -198,6 +201,7 @@ import { DirectMessagePane, FriendsSidebar } from './components/FriendsView';
 import { HomeScreen } from './components/HomeScreen';
 import {
   BannedMembersModal,
+  ChangeNumericIdModal,
   ChannelPrivacyModal,
   ConfirmActionModal,
   CreateChannelModal,
@@ -741,6 +745,8 @@ export default function App() {
   const [removeMemberTarget, setRemoveMemberTarget] = useState<ServerMember | null>(null);
   const [memberActionTarget, setMemberActionTarget] = useState<ServerMember | null>(null);
   const [profileCardTarget, setProfileCardTarget] = useState<UserProfile | null>(null);
+  const [showChangeNumericIdModal, setShowChangeNumericIdModal] = useState(false);
+  const [profileSyncError, setProfileSyncError] = useState<string | null>(null);
   const [contextMenuState, setContextMenuState] = useState<{
     x: number;
     y: number;
@@ -872,10 +878,13 @@ export default function App() {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
+      setProfileSyncError(null);
       if (nextUser) {
+        setUserProfile((prev) => (prev?.uid === nextUser.uid ? prev : null));
         try {
           const synced = await syncUserProfile(nextUser);
           setUserProfile(synced);
+          setProfileSyncError(null);
           setRecentAccounts(
             saveRecentAccountEntry({
               uid: nextUser.uid,
@@ -888,10 +897,17 @@ export default function App() {
           );
         } catch (err) {
           console.error('[auth syncUserProfile error]', err);
-          notify(toReadableArabicError(err, 'تعذّر مزامنة ملفك الشخصي. يرجى تحديث الصفحة.'));
+          const readable = toReadableArabicError(
+            err,
+            'تعذّر إنشاء وحفظ معرّف حسابك. تحقق من الاتصال وحاول مجددًا.'
+          );
+          setProfileSyncError(readable);
+          notify(readable);
         }
       } else {
         setUserProfile(null);
+        setShowChangeNumericIdModal(false);
+        setProfileSyncError(null);
         setAppSettings(DEFAULT_APP_SETTINGS);
         setBlocks([]);
         setBlockedServers([]);
@@ -2206,6 +2222,7 @@ export default function App() {
     let cancelled = false;
     setDmLoading(true);
     ensureDirectMessageThread({ uid: user.uid, friendUid: selectedFriend.uid }).catch(() => {});
+    refreshFriendProfile({ uid: user.uid, friend: selectedFriend }).catch(() => {});
 
     const q = query(
       collection(db, 'directMessages', selectedFriend.dmId, 'messages'),
@@ -2914,6 +2931,83 @@ export default function App() {
     );
   }
 
+  if (!userProfile || !userProfile.numericId) {
+    return (
+      <div
+        dir="rtl"
+        className="min-h-screen flex items-center justify-center p-4 bg-slate-50 dark:bg-[#0B0E14] text-slate-800 dark:text-slate-200"
+      >
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] p-6 text-center space-y-4 shadow-xl">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-indigo-600/15 flex items-center justify-center">
+            <img src="/icon.svg" alt={appDisplayName} className="h-8 w-8 rounded-lg" />
+          </div>
+          {profileSyncError ? (
+            <>
+              <div className="space-y-1.5">
+                <h2 className="font-display text-base font-bold text-rose-600 dark:text-rose-400">
+                  تعذّر حفظ معرّف الحساب
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {profileSyncError}
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setProfileSyncError(null);
+                    try {
+                      const synced = await syncUserProfile(user);
+                      setUserProfile(synced);
+                      setRecentAccounts(
+                        saveRecentAccountEntry({
+                          uid: user.uid,
+                          numericId: synced.numericId,
+                          displayName: synced.displayName,
+                          email: user.email || undefined,
+                          photoURL: synced.photoURL,
+                          lastUsedAt: Date.now(),
+                        })
+                      );
+                    } catch (err) {
+                      setProfileSyncError(
+                        toReadableArabicError(
+                          err,
+                          'تعذّر إنشاء وحفظ معرّف حسابك. تحقق من الاتصال وحاول مجددًا.'
+                        )
+                      );
+                    }
+                  }}
+                  className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  إعادة المحاولة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSignOut().catch(() => {});
+                  }}
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                >
+                  تسجيل الخروج
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-2">
+              <div className="mx-auto h-6 w-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
+              <p className="text-sm font-semibold">جارٍ تجهيز حسابك وحفظ المعرّف...</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                يتم الآن إنشاء معرّفك الفريد المكوّن من 10 أرقام وتوثيقه في قاعدة البيانات.
+              </p>
+            </div>
+          )}
+        </div>
+        <OfflineBanner />
+      </div>
+    );
+  }
+
   const renderMemberRow = (member: ServerMember) => {
     const canModerate =
       (isServerOwner && member.uid !== user.uid && member.role !== 'owner') ||
@@ -3159,7 +3253,7 @@ export default function App() {
                   آي دي حسابك (10 أرقام)
                 </p>
                 <p className="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400" dir="ltr">
-                  {userProfile?.numericId || 'جارٍ التوليد...'}
+                  {userProfile.numericId}
                 </p>
               </div>
 
@@ -4459,6 +4553,7 @@ export default function App() {
                 });
               }
             }}
+            onOpenChangeNumericId={() => setShowChangeNumericIdModal(true)}
             onNotify={notify}
           />
         ) : viewMode === 'friends' ? (
@@ -5436,8 +5531,45 @@ export default function App() {
             await unblockUser({ uid: user.uid, targetUid: profileCardTarget.uid });
             notify(`تم إلغاء حظر ${profileCardTarget.displayName}`);
           }}
+          onOpenChangeNumericId={() => {
+            setProfileCardTarget(null);
+            setShowChangeNumericIdModal(true);
+          }}
           onNotify={notify}
           onClose={() => setProfileCardTarget(null)}
+        />
+      )}
+
+      {showChangeNumericIdModal && userProfile && (
+        <ChangeNumericIdModal
+          userProfile={userProfile}
+          onCheckAvailability={(rawId) =>
+            checkNumericIdAvailability({
+              rawInput: rawId,
+              currentUid: user.uid,
+              currentNumericId: userProfile.numericId,
+            })
+          }
+          onSubmitNewId={async (newId) => {
+            const updated = await changeUserNumericId({
+              user,
+              newNumericIdInput: newId,
+              activeServerIds,
+            });
+            setUserProfile(updated);
+            setRecentAccounts(
+              saveRecentAccountEntry({
+                uid: user.uid,
+                numericId: updated.numericId,
+                displayName: updated.displayName,
+                email: user.email || undefined,
+                photoURL: updated.photoURL,
+                lastUsedAt: Date.now(),
+              })
+            );
+            notify(`تم تغيير معرّفك بنجاح إلى ${updated.numericId}`);
+          }}
+          onClose={() => setShowChangeNumericIdModal(false)}
         />
       )}
 
@@ -5944,7 +6076,7 @@ export default function App() {
             }
           }}
           onOpenProfile={() => {
-            resolveUserTarget(contextMenuState.target.numericId || contextMenuState.target.uid)
+            resolveUserTarget(contextMenuState.target.uid || contextMenuState.target.numericId || '')
               .then((p) => {
                 if (p) {
                   setProfileCardTarget(p);
