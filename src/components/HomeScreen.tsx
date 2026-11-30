@@ -289,17 +289,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-slate-50 dark:bg-[#0D1119] text-slate-900 dark:text-slate-100">
+    <div className="relative flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-[#0D1119] text-slate-900 dark:text-slate-100 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden opacity-[0.06] dark:opacity-[0.11]"
+      >
+        <img
+          src="/app-icon.png?v=2"
+          alt=""
+          className="h-[min(72vw,420px)] w-[min(72vw,420px)] rounded-3xl object-contain select-none"
+        />
+      </div>
+
+      <div className="relative z-10 flex-1 overflow-y-auto">
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex-1 flex flex-col gap-5">
         {/* Welcome Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-              أهلًا {displayName}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              اختر سيرفرًا من الأعلى أو تواصل مباشرة مع أصدقائك.
-            </p>
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/app-icon.png?v=2"
+              alt="شعار ثابت شات"
+              className="h-11 w-11 rounded-2xl object-cover shadow-sm shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white truncate">
+                أهلًا {displayName}
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                اختر سيرفرًا من الأعلى أو تواصل مباشرة مع أصدقائك.
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -546,6 +565,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
           )}
         </section>
+      </div>
       </div>
     </div>
   );

@@ -3312,13 +3312,17 @@ export default function App() {
             title="الشاشة الرئيسية"
             aria-label="الشاشة الرئيسية"
             onClick={() => switchViewMode('home')}
-            className={`relative flex h-12 w-12 shrink-0 items-center justify-center transition-all cursor-pointer ${
+            className={`relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden transition-all cursor-pointer ${
               viewMode === 'home'
-                ? 'rounded-xl bg-indigo-600 text-white'
-                : 'rounded-2xl bg-white dark:bg-[#161B26] text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-white/10 hover:rounded-xl hover:bg-indigo-600 hover:text-white'
+                ? 'rounded-xl ring-2 ring-indigo-500 bg-[#080B10]'
+                : 'rounded-2xl bg-[#080B10] border border-slate-200 dark:border-white/10 hover:rounded-xl hover:ring-2 hover:ring-indigo-500/70'
             }`}
           >
-            <Home className="h-5 w-5" />
+            <img
+              src="/app-icon.png?v=2"
+              alt={appDisplayName}
+              className="h-full w-full object-cover"
+            />
           </button>
         </div>
 
@@ -4346,13 +4350,17 @@ export default function App() {
               onClick={() => switchViewMode('home')}
               title="الشاشة الرئيسية"
               aria-label="الشاشة الرئيسية"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border overflow-hidden transition-all cursor-pointer ${
                 viewMode === 'home'
-                  ? 'border-indigo-500 bg-indigo-600 text-white'
-                  : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1A202C] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10'
+                  ? 'border-indigo-500 ring-2 ring-indigo-500/40 bg-[#080B10]'
+                  : 'border-slate-200 dark:border-white/10 bg-[#080B10] hover:border-indigo-400'
               }`}
             >
-              <Home className="h-4 w-4" />
+              <img
+                src="/app-icon.png?v=2"
+                alt={appDisplayName}
+                className="h-full w-full object-cover"
+              />
             </button>
 
             {viewMode === 'home' ? (
@@ -4934,8 +4942,8 @@ export default function App() {
             key="view-servers-welcome"
             className="relative flex-1 flex items-center justify-center p-6 bg-white dark:bg-[#141821] overflow-hidden"
           >
-            {/* Optional custom app background on welcome screen */}
-            {hasCustomBackdrop && (
+            {/* Custom app background or default official logo watermark on welcome screen */}
+            {hasCustomBackdrop ? (
               <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
                 {appSettings.backgroundPreset === 'custom' && appSettings.customBackgroundImage ? (
                   <img
@@ -4953,12 +4961,25 @@ export default function App() {
                   }}
                 />
               </div>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06] dark:opacity-[0.11]"
+              >
+                <img
+                  src="/app-icon.png?v=2"
+                  alt=""
+                  className="h-[min(70vw,420px)] w-[min(70vw,420px)] rounded-3xl object-contain select-none"
+                />
+              </div>
             )}
 
             <div className="relative z-10 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#11151E] p-8 text-center shadow-xl">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-500">
-                <MessageSquarePlus className="h-7 w-7" />
-              </div>
+              <img
+                src="/app-icon.png?v=2"
+                alt={appDisplayName}
+                className="mx-auto mb-4 h-16 w-16 rounded-2xl object-cover shadow-lg"
+              />
               <h2 className="font-display text-2xl font-bold mb-2">مرحبًا بك في {appDisplayName}</h2>
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
                 أنشئ سيرفرك الخاص (حتى 50 عضوًا و50 مقطعًا صوتيًا)، أو افتح الإعدادات لتخصيص الخلفية والحساب ومكتبة الميمز والأصوات.
@@ -4994,9 +5015,21 @@ export default function App() {
         ) : !activeChannel ? (
           <div
             key="view-servers-no-channel"
-            className="flex-1 flex items-center justify-center p-6 text-center bg-white dark:bg-[#141821]"
+            className="relative flex-1 flex items-center justify-center p-6 text-center bg-white dark:bg-[#141821] overflow-hidden"
           >
-            <div className="space-y-4">
+            {!hasCustomBackdrop && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06] dark:opacity-[0.11]"
+              >
+                <img
+                  src="/app-icon.png?v=2"
+                  alt=""
+                  className="h-[min(64vw,340px)] w-[min(64vw,340px)] rounded-3xl object-contain select-none"
+                />
+              </div>
+            )}
+            <div className="relative z-10 space-y-4">
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 لا توجد قنوات نصية في هذا السيرفر بعد.
               </p>
@@ -5015,10 +5048,10 @@ export default function App() {
         ) : (
           <div
             key={`view-channel-${selectedServerId}-${selectedChannelId}`}
-            className="relative flex-1 flex flex-col min-h-0 bg-white dark:bg-[#141821]"
+            className="relative flex-1 flex flex-col min-h-0 bg-white dark:bg-[#141821] overflow-hidden"
           >
-            {/* Optional custom app background behind server messages with opaque overlay control */}
-            {hasCustomBackdrop && (
+            {/* Custom app background OR official logo watermark behind server messages */}
+            {hasCustomBackdrop ? (
               <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-0">
                 {appSettings.backgroundPreset === 'custom' && appSettings.customBackgroundImage ? (
                   <img
@@ -5036,6 +5069,17 @@ export default function App() {
                       ? `rgba(11, 14, 20, ${Math.max(0.45, (appSettings.backgroundOverlayOpacity ?? 35) / 100)})`
                       : `rgba(255, 255, 255, ${Math.max(0.65, (appSettings.backgroundOverlayOpacity ?? 35) / 100)})`,
                   }}
+                />
+              </div>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center opacity-[0.05] dark:opacity-[0.09]"
+              >
+                <img
+                  src="/app-icon.png?v=2"
+                  alt=""
+                  className="h-[min(64vw,340px)] w-[min(64vw,340px)] rounded-3xl object-contain select-none"
                 />
               </div>
             )}

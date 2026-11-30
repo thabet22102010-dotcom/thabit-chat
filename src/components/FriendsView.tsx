@@ -532,11 +532,23 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
 
   if (!friend) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6 bg-white dark:bg-[#141821]">
-        <div className="max-w-md text-center space-y-3">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-500">
-            <MessageSquare className="h-7 w-7" />
-          </div>
+      <div className="relative flex-1 flex items-center justify-center p-6 bg-white dark:bg-[#141821] overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06] dark:opacity-[0.11]"
+        >
+          <img
+            src="/app-icon.png?v=2"
+            alt=""
+            className="h-[min(68vw,380px)] w-[min(68vw,380px)] rounded-3xl object-contain select-none"
+          />
+        </div>
+        <div className="relative z-10 max-w-md text-center space-y-3">
+          <img
+            src="/app-icon.png?v=2"
+            alt="شعار ثابت شات"
+            className="mx-auto h-16 w-16 rounded-2xl object-cover shadow-lg"
+          />
           <h2 className="font-display text-xl font-bold">المحادثات الخاصة والأصدقاء</h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
             اختر صديقًا من القائمة الجانبية لبدء محادثة خاصة فورية، أو أضف أصدقاء جدد باستخدام الآي دي الرقمي (10 أرقام) أو رابط الملف الشخصي.
@@ -659,8 +671,19 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
         </div>
       </div>
 
-      {/* Messages feed */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4 bg-white dark:bg-[#141821]">
+      {/* Messages feed with centered logo watermark */}
+      <div className="relative flex-1 min-h-0 flex flex-col bg-white dark:bg-[#141821] overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.05] dark:opacity-[0.09]"
+        >
+          <img
+            src="/app-icon.png?v=2"
+            alt=""
+            className="h-[min(64vw,340px)] w-[min(64vw,340px)] rounded-3xl object-contain select-none"
+          />
+        </div>
+        <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4">
         {isFriendBlocked ? (
           <div className="py-12 text-center space-y-3">
             <Ban className="h-8 w-8 mx-auto text-amber-500" />
@@ -753,6 +776,7 @@ export const DirectMessagePane: React.FC<DirectMessagePaneProps> = ({
           })
         )}
         <div ref={dmEndRef} />
+        </div>
       </div>
 
       {/* Memes & Sounds Picker Drawer */}

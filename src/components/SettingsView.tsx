@@ -702,13 +702,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {activeTab === 'appearance' && (
             <form onSubmit={handleSaveAppearance} className="space-y-6">
-              {/* Fixed Official App Name (Immutable) */}
+              {/* Fixed Official App Name & Logo (Immutable) */}
               <section className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0F131C] p-5 space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-display text-base font-bold">الاسم الرسمي للتطبيق</h2>
+                    <h2 className="font-display text-base font-bold">الاسم والشعار الرسمي للتطبيق</h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      الاسم الرسمي ثابت وحصري للتطبيق ولا يمكن تغييره أو تعديله.
+                      الاسم والشعار الرسمي ثابتان وحصريان للتطبيق ولا يمكن تغييرهما.
                     </p>
                   </div>
                   <button
@@ -722,12 +722,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161B26] px-4 py-3">
-                  <span className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                    {FIXED_APP_NAME}
-                  </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src="/app-icon.png?v=2"
+                      alt={`شعار ${FIXED_APP_NAME}`}
+                      className="h-10 w-10 rounded-xl object-cover shrink-0 shadow-sm"
+                    />
+                    <span className="font-display text-sm font-bold text-slate-900 dark:text-white truncate">
+                      {FIXED_APP_NAME}
+                    </span>
+                  </div>
                   <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2.5 py-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-300 shrink-0">
                     <Lock className="h-3.5 w-3.5" />
-                    <span>اسم ثابت حصري</span>
+                    <span>هوية ثابتة حصرية</span>
                   </span>
                 </div>
               </section>
@@ -757,8 +764,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       >
                         <div
                           style={preset.accentStyle ? { background: preset.accentStyle } : undefined}
-                          className={`h-14 w-full rounded-lg mb-2 border border-white/10 ${preset.previewClass}`}
-                        />
+                          className={`relative h-14 w-full rounded-lg mb-2 border border-white/10 overflow-hidden flex items-center justify-center ${preset.previewClass}`}
+                        >
+                          {preset.id === 'default' && (
+                            <img
+                              src="/app-icon.png?v=2"
+                              alt=""
+                              className="h-10 w-10 rounded-lg object-contain opacity-90"
+                            />
+                          )}
+                        </div>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold">{preset.label}</span>
                           {selected && <Check className="h-3.5 w-3.5 text-indigo-500" />}

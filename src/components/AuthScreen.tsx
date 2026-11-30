@@ -23,8 +23,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onToggleTheme,
 }) => {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100">
-      <header className="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-200 dark:border-white/[0.08]">
+    <div className="relative min-h-screen flex flex-col bg-slate-50 dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden opacity-[0.06] dark:opacity-[0.11]"
+      >
+        <img
+          src="/app-icon.png?v=2"
+          alt=""
+          className="h-[min(78vw,480px)] w-[min(78vw,480px)] rounded-3xl object-contain select-none"
+        />
+      </div>
+      <header className="relative z-10 flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-200 dark:border-white/[0.08]">
         <div className="flex items-center gap-3 shrink-0">
           <img
             src="/app-icon.png?v=2"
@@ -49,7 +59,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-6 py-12">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           <section className="lg:col-span-7 flex flex-col justify-center space-y-6">
             {pendingInviteCode && (
@@ -117,6 +127,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
           <section className="lg:col-span-5 flex flex-col justify-center rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12161F] p-8">
             <div className="mb-6">
+              <img
+                src="/app-icon.png?v=2"
+                alt={`شعار ${FIXED_APP_NAME}`}
+                className="h-14 w-14 rounded-2xl object-cover shadow-md mb-4"
+              />
               <h2 className="font-display text-2xl font-bold mb-2">ابدأ المحادثة الآن</h2>
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 سجّل الدخول بحساب Google للوصول إلى سيرفراتك أو إنشاء سيرفرك الأول.

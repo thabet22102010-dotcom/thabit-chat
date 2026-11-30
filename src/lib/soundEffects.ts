@@ -1,6 +1,7 @@
-// Web Audio API notification chimes & incoming call ringtone engine
+// Web Audio API notification chimes & incoming call ringtone engine (high-clarity / boosted output)
 
 let sharedAudioCtx: AudioContext | null = null;
+let sharedMasterChain: { compressor: DynamicsCompressorNode; masterGain: GainNode } | null = null;
 let unlockListenersInstalled = false;
 let lastNotifPlayedAt = 0;
 
@@ -17,8 +18,29 @@ function getAudioContext(): AudioContext | null {
   if (!AudioCtx) return null;
   if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
     sharedAudioCtx = new AudioCtx();
+    sharedMasterChain = null;
   }
   return sharedAudioCtx;
+}
+
+function getOutputNode(ctx: AudioContext): AudioNode {
+  if (sharedMasterChain && sharedMasterChain.compressor.context === ctx) {
+    return sharedMasterChain.masterGain;
+  }
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.setValueAtTime(-10, ctx.currentTime);
+  compressor.knee.setValueAtTime(6, ctx.currentTime);
+  compressor.ratio.setValueAtTime(10, ctx.currentTime);
+  compressor.attack.setValueAtTime(0.002, ctx.currentTime);
+  compressor.release.setValueAtTime(0.12, ctx.currentTime);
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(1.15, ctx.currentTime);
+
+  masterGain.connect(compressor);
+  compressor.connect(ctx.destination);
+  sharedMasterChain = { compressor, masterGain };
+  return masterGain;
 }
 
 export function resumeAudioEngine(): void {
@@ -43,7 +65,7 @@ export function installAudioUnlockListeners(): void {
 export type NotificationChimeKind = 'message' | 'media' | 'request';
 
 /**
- * Plays a crisp, non-intrusive chime when a message, video/attachment, meme/sound, or invite arrives.
+ * Plays a loud, crisp, clear chime when a message, video/attachment, meme/sound, or invite arrives.
  * Throttled briefly (~420ms) to avoid double-triggering when both thread & notification listeners fire.
  */
 export function playNotificationSound(kind: NotificationChimeKind = 'message'): void {
@@ -58,41 +80,55 @@ export function playNotificationSound(kind: NotificationChimeKind = 'message'): 
   }
 
   try {
+    const dest = getOutputNode(ctx);
     const startTime = ctx.currentTime + 0.01;
     const notes: Array<{ freq: number; offset: number; duration: number; peak: number }> =
       kind === 'media'
         ? [
-            { freq: 659.25, offset: 0, duration: 0.11, peak: 0.14 }, // E5
-            { freq: 880.0, offset: 0.09, duration: 0.16, peak: 0.16 }, // A5
-            { freq: 1046.5, offset: 0.19, duration: 0.2, peak: 0.12 }, // C6
+            { freq: 659.25, offset: 0, duration: 0.14, peak: 0.78 }, // E5
+            { freq: 880.0, offset: 0.1, duration: 0.18, peak: 0.85 }, // A5
+            { freq: 1174.66, offset: 0.21, duration: 0.24, peak: 0.72 }, // D6
           ]
         : kind === 'request'
         ? [
-            { freq: 587.33, offset: 0, duration: 0.12, peak: 0.14 }, // D5
-            { freq: 880.0, offset: 0.11, duration: 0.22, peak: 0.15 }, // A5
+            { freq: 783.99, offset: 0, duration: 0.14, peak: 0.82 }, // G5
+            { freq: 987.77, offset: 0.11, duration: 0.15, peak: 0.82 }, // B5
+            { freq: 1174.66, offset: 0.22, duration: 0.24, peak: 0.86 }, // D6
           ]
         : [
-            { freq: 587.33, offset: 0, duration: 0.1, peak: 0.12 }, // D5
-            { freq: 783.99, offset: 0.08, duration: 0.16, peak: 0.14 }, // G5
+            { freq: 659.25, offset: 0, duration: 0.12, peak: 0.76 }, // E5
+            { freq: 987.77, offset: 0.09, duration: 0.2, peak: 0.84 }, // B5
           ];
 
     for (const note of notes) {
+      const noteStart = startTime + note.offset;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(note.freq, startTime + note.offset);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(note.freq, noteStart);
 
-      gain.gain.setValueAtTime(0.0001, startTime + note.offset);
-      gain.gain.exponentialRampToValueAtTime(note.peak, startTime + note.offset + 0.018);
-      gain.gain.exponentialRampToValueAtTime(
-        0.0001,
-        startTime + note.offset + note.duration
-      );
+      gain.gain.setValueAtTime(0.0001, noteStart);
+      gain.gain.exponentialRampToValueAtTime(note.peak, noteStart + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + note.duration);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(startTime + note.offset);
-      osc.stop(startTime + note.offset + note.duration + 0.02);
+      gain.connect(dest);
+      osc.start(noteStart);
+      osc.stop(noteStart + note.duration + 0.02);
+
+      // Harmonic overtone for bright, unmistakable clarity on laptop/phone speakers
+      const harmonic = ctx.createOscillator();
+      const harmonicGain = ctx.createGain();
+      harmonic.type = 'sine';
+      harmonic.frequency.setValueAtTime(note.freq * 2, noteStart);
+      harmonicGain.gain.setValueAtTime(0.0001, noteStart);
+      harmonicGain.gain.exponentialRampToValueAtTime(note.peak * 0.34, noteStart + 0.012);
+      harmonicGain.gain.exponentialRampToValueAtTime(0.0001, noteStart + note.duration * 0.85);
+
+      harmonic.connect(harmonicGain);
+      harmonicGain.connect(dest);
+      harmonic.start(noteStart);
+      harmonic.stop(noteStart + note.duration + 0.02);
     }
   } catch {
     // Ignore audio synthesis errors
@@ -108,26 +144,34 @@ function playSingleRingBurst(): void {
   }
 
   try {
+    const dest = getOutputNode(ctx);
     const base = ctx.currentTime + 0.02;
     const bursts = [
-      { offset: 0, dur: 0.42 },
-      { offset: 0.56, dur: 0.42 },
+      { offset: 0, dur: 0.48 },
+      { offset: 0.58, dur: 0.48 },
     ];
 
     for (const b of bursts) {
-      for (const freq of [440, 480]) {
+      const tones: Array<{ freq: number; type: OscillatorType; peak: number }> = [
+        { freq: 440, type: 'triangle', peak: 0.72 },
+        { freq: 480, type: 'triangle', peak: 0.72 },
+        { freq: 880, type: 'sine', peak: 0.28 },
+        { freq: 960, type: 'sine', peak: 0.24 },
+      ];
+
+      for (const tone of tones) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, base + b.offset);
+        osc.type = tone.type;
+        osc.frequency.setValueAtTime(tone.freq, base + b.offset);
 
         gain.gain.setValueAtTime(0.0001, base + b.offset);
-        gain.gain.exponentialRampToValueAtTime(0.09, base + b.offset + 0.03);
-        gain.gain.setValueAtTime(0.09, base + b.offset + b.dur - 0.05);
+        gain.gain.exponentialRampToValueAtTime(tone.peak, base + b.offset + 0.025);
+        gain.gain.setValueAtTime(tone.peak, base + b.offset + b.dur - 0.045);
         gain.gain.exponentialRampToValueAtTime(0.0001, base + b.offset + b.dur);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
 
         activeRingOscillators.add(osc);
         activeRingGains.add(gain);
@@ -159,7 +203,7 @@ export function startIncomingRingtone(): void {
   ringtoneIntervalId = window.setInterval(() => {
     if (!ringtoneActive) return;
     playSingleRingBurst();
-  }, 2300);
+  }, 1900);
 }
 
 export function stopIncomingRingtone(): void {

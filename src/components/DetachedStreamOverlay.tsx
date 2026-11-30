@@ -8,6 +8,7 @@ import {
   PictureInPicture2,
   X,
 } from 'lucide-react';
+import { ZoomableStreamCanvas } from './ZoomableStreamCanvas';
 
 export interface DetachedStreamInfo {
   key: string;
@@ -156,9 +157,7 @@ export const DetachedStreamOverlay: React.FC<{
 
   useEffect(() => {
     const onFsChange = () => {
-      if (!document.fullscreenElement) {
-        setIsFullscreen(false);
-      }
+      setIsFullscreen(Boolean(document.fullscreenElement));
     };
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
@@ -251,24 +250,24 @@ export const DetachedStreamOverlay: React.FC<{
           : undefined
       }
       className={`fixed ${
-        isFullscreen ? 'inset-0 z-[95]' : `${pos ? '' : 'bottom-4 left-4'} z-[85] rounded-2xl`
-      } ${widthClass} flex flex-col overflow-hidden border border-indigo-500/40 bg-[#0B0F17] text-white shadow-2xl`}
+        isFullscreen
+          ? 'inset-0 z-[95] border-0 rounded-none bg-black'
+          : `${pos ? '' : 'bottom-4 left-4'} z-[85] rounded-2xl border border-indigo-500/40 bg-[#0B0F17] shadow-2xl`
+      } ${widthClass} flex flex-col overflow-hidden text-white`}
     >
-      {/* Drag Header */}
-      <div
-        onPointerDown={handlePointerDown}
-        className={`px-3 py-2 bg-[#141925] border-b border-white/10 flex items-center justify-between gap-2 select-none ${
-          isFullscreen ? '' : 'cursor-move'
-        }`}
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <GripHorizontal className="h-4 w-4 text-slate-400 shrink-0" />
-          <Monitor className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-          <span className="text-xs font-bold truncate">{item.title}</span>
-        </div>
+      {/* Drag Header (hidden in Fullscreen edge-to-edge mode; floating control shown at top-right) */}
+      {!isFullscreen && (
+        <div
+          onPointerDown={handlePointerDown}
+          className="px-3 py-2 bg-[#141925] border-b border-white/10 flex items-center justify-between gap-2 select-none cursor-move"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <GripHorizontal className="h-4 w-4 text-slate-400 shrink-0" />
+            <Monitor className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            <span className="text-xs font-bold truncate">{item.title}</span>
+          </div>
 
-        <div className="flex items-center gap-1 shrink-0" onPointerDown={(e) => e.stopPropagation()}>
-          {!isFullscreen && (
+          <div className="flex items-center gap-1 shrink-0" onPointerDown={(e) => e.stopPropagation()}>
             <div className="hidden sm:flex items-center gap-0.5 rounded-lg bg-white/5 p-0.5 border border-white/10">
               {([
                 { id: 'sm', label: 'صغير' },
@@ -289,52 +288,71 @@ export const DetachedStreamOverlay: React.FC<{
                 </button>
               ))}
             </div>
-          )}
 
-          {canVideoPiP && (
+            {canVideoPiP && (
+              <button
+                type="button"
+                onClick={triggerVideoPiP}
+                title="إخراج الفيديو كنافذة المتصفح العائمة (PiP)"
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              >
+                <PictureInPicture2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={triggerVideoPiP}
-              title="إخراج الفيديو كنافذة المتصفح العائمة (PiP)"
+              onClick={toggleFullscreen}
+              title="ملء الشاشة"
               className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
             >
-              <PictureInPicture2 className="h-3.5 w-3.5" />
+              <Maximize2 className="h-3.5 w-3.5" />
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            title={isFullscreen ? 'إنهاء ملء الشاشة' : 'ملء الشاشة'}
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-          >
-            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            title="إغلاق الشاشة المنبثقة وإعادتها للغرفة"
-            className="flex h-7 items-center gap-1 rounded-lg bg-red-600/80 hover:bg-red-600 px-2 text-[11px] font-bold text-white cursor-pointer"
-          >
-            <ExternalLink className="h-3 w-3 rotate-180" />
-            <span className="hidden sm:inline">إرجاع</span>
-            <X className="h-3 w-3 sm:hidden" />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              title="إغلاق الشاشة المنبثقة وإعادتها للغرفة"
+              className="flex h-7 items-center gap-1 rounded-lg bg-red-600/80 hover:bg-red-600 px-2 text-[11px] font-bold text-white cursor-pointer"
+            >
+              <ExternalLink className="h-3 w-3 rotate-180" />
+              <span className="hidden sm:inline">إرجاع</span>
+              <X className="h-3 w-3 sm:hidden" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Video Surface */}
-      <div className={isFullscreen ? 'flex-1 min-h-0 bg-black' : 'aspect-video bg-black'}>
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted
-          className={`w-full h-full ${item.isScreen ? 'object-contain' : 'object-cover'} ${
-            item.mirrored ? '-scale-x-100' : ''
-          }`}
-        />
+      {/* Video Surface with Ctrl+Wheel Zoom */}
+      <div className={isFullscreen ? 'relative flex-1 w-full h-full min-h-0 bg-black' : 'relative aspect-video bg-black'}>
+        {isFullscreen && (
+          <div className="absolute top-3 right-3 z-30 flex items-center gap-2 rounded-xl border border-white/15 bg-black/70 backdrop-blur-md px-2.5 py-1.5">
+            <span className="text-xs font-bold truncate max-w-[40vw]">{item.title}</span>
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+              <span>إنهاء ملء الشاشة</span>
+            </button>
+          </div>
+        )}
+        <ZoomableStreamCanvas
+          isFullscreen={isFullscreen}
+          compactControls={!isFullscreen}
+          onDoubleClick={toggleFullscreen}
+        >
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className={`w-full h-full ${item.isScreen || isFullscreen ? 'object-contain' : 'object-cover'} ${
+              item.mirrored ? '-scale-x-100' : ''
+            }`}
+          />
+        </ZoomableStreamCanvas>
       </div>
     </div>
   );
